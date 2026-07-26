@@ -246,16 +246,14 @@ export default function Home() {
       <header className={`w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between border-b z-20 relative transition-colors ${
         isDark ? 'border-[#1E293B]/60' : 'border-[#E2E8F0]'
       }`}>
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center gap-2">
           <OcsLogo className="h-8 w-auto shrink-0" color="#38b1f7" />
-          <div>
-            <h1 className={`font-bold text-sm tracking-tight transition-colors ${
-              isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
-            }`}>
-              OCS Desk
-            </h1>
-            <p className="text-[9px] text-[#38B1F7] font-mono tracking-wider uppercase font-semibold">Helpdesk Portal</p>
-          </div>
+          <span className="text-slate-400 dark:text-slate-600 font-light text-xl">|</span>
+          <span className={`font-bold text-xl tracking-tight transition-colors ${
+            isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
+          }`}>
+            Helpdesk
+          </span>
         </div>
 
         {/* Desktop Links */}
@@ -1419,9 +1417,10 @@ export default function Home() {
       }`}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           <div className="space-y-3">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <OcsLogo className="h-5 w-auto shrink-0" color="#38b1f7" />
-              <span className={`font-bold transition-colors ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>OCS Helpdesk</span>
+              <span className="text-slate-400 dark:text-slate-650 font-light text-xs">|</span>
+              <span className={`font-bold text-xs transition-colors ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>Helpdesk</span>
             </div>
             <p className="text-[11px] leading-relaxed text-[#64748B]">
               A secure, structural support pipeline for enterprise client queue routing and issue resolution.

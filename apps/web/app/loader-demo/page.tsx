@@ -107,8 +107,9 @@ export default function LoaderDemoPage() {
               <div className="w-8 h-8 rounded-lg bg-[#38B1F7] flex items-center justify-center shadow-lg shadow-[#38B1F7]/25">
                 <Ticket className="w-4 h-4 text-white" />
               </div>
+              <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
               <span className="font-extrabold text-lg tracking-tight font-display">
-                OCS Helpdesk
+                Helpdesk
               </span>
             </div>
             <span className={`text-xs px-2.5 py-1 rounded-full font-semibold border ${isDark ? "bg-slate-900/60 border-slate-800 text-slate-400" : "bg-slate-100 border-slate-200 text-slate-500"}`}>

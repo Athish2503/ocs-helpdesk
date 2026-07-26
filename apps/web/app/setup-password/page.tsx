@@ -289,11 +289,12 @@ export default function SetupPasswordPage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.08),transparent_60%)] pointer-events-none" />
         
         <Link href="/">
-          <div className="flex items-center space-x-3 z-10 cursor-pointer">
+          <div className="flex items-center gap-2.5 z-10 cursor-pointer">
             <div className="w-9 h-9 bg-white flex items-center justify-center rounded-lg shadow-md">
               <Ticket className="w-5.5 h-5.5 text-[#38b1f7]" />
             </div>
-            <span className="font-extrabold text-xl tracking-tight text-white font-display">OCS Helpdesk</span>
+            <span className="text-white/40 font-light text-xl">|</span>
+            <span className="font-extrabold text-xl tracking-tight text-white font-display">Helpdesk</span>
           </div>
         </Link>
 

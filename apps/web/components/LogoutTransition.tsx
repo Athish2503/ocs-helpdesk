@@ -78,7 +78,7 @@ export default function LogoutTransition({
             />
           </div>
           <div className="flex justify-between items-center text-[10px] font-mono text-slate-500 tracking-wider">
-            <span>OCS HELPDESK</span>
+            <span>Helpdesk</span>
             <span>{progress}%</span>
           </div>
         </div>

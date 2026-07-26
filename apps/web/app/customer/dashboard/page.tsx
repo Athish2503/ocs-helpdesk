@@ -1052,12 +1052,12 @@ export default function CustomerDashboard() {
         }`}>
           {!isSidebarCollapsed ? (
             <>
-              <div className="flex items-center gap-3 overflow-hidden min-w-0">
+              <div className="flex items-center gap-2 overflow-hidden min-w-0">
                 <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
-                <div className="overflow-hidden">
-                  <h2 className={`font-bold text-sm leading-tight truncate whitespace-nowrap ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>OCS Helpdesk</h2>
-                  <p className={`text-[9px] font-mono tracking-wider uppercase whitespace-nowrap truncate ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>Portal Client</p>
-                </div>
+                <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
+                <span className={`font-bold text-lg tracking-tight transition-colors truncate whitespace-nowrap ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
+                  Helpdesk
+                </span>
               </div>
               <button
                 onClick={toggleSidebar}

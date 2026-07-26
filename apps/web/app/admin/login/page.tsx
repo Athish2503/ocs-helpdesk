@@ -111,10 +111,11 @@ function AdminLoginForm() {
 
         {/* Logo */}
         <Link href="/" className="z-10">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <OcsLogo className="h-8 w-auto shrink-0" color="#38b1f7" />
-            <span className={`font-extrabold text-xl tracking-tight font-display ${isDark ? "text-white" : "text-white"}`}>
-              OCS Helpdesk
+            <span className="text-white/40 font-light text-xl">|</span>
+            <span className="font-extrabold text-xl tracking-tight font-display text-white">
+              Helpdesk
             </span>
           </div>
         </Link>
@@ -153,11 +154,12 @@ function AdminLoginForm() {
         {/* Top bar */}
         <div className="flex items-center justify-between px-6 py-4">
           {/* Mobile logo */}
-          <Link href="/" className="md:hidden flex items-center gap-2.5">
+          <Link href="/" className="md:hidden flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-[#38b1f7] flex items-center justify-center shadow shadow-[#38b1f7]/25">
               <Ticket className="w-4 h-4 text-white" />
             </div>
-            <span className={`font-bold text-base font-display ${isDark ? "text-white" : "text-slate-900"}`}>OCS Helpdesk</span>
+            <span className="text-slate-400 dark:text-slate-600 font-light text-lg">|</span>
+            <span className={`font-bold text-lg font-display ${isDark ? "text-white" : "text-slate-900"}`}>Helpdesk</span>
           </Link>
           <div className="hidden md:block" />
 

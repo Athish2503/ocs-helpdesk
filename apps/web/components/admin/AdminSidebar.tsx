@@ -119,17 +119,15 @@ export default function AdminSidebar({
     >
       {/* ── Brand Header ─────────────────────────────────────────── */}
       <div className="flex items-center justify-between px-4 py-4 border-b border-inherit h-[64px] shrink-0">
-        <div className="flex items-center gap-3 overflow-hidden min-w-0">
+        <div className="flex items-center gap-2 overflow-hidden min-w-0">
           <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
           {!isCollapsed && (
-            <div className="overflow-hidden">
-              <p className={`text-sm font-bold leading-tight truncate ${isDark ? "text-white" : "text-slate-900"}`}>
-                Admin Center
-              </p>
-              <p className={`text-[10px] leading-tight truncate ${isDark ? "text-slate-500" : "text-slate-400"}`}>
-                OCS Helpdesk
-              </p>
-            </div>
+            <>
+              <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
+              <span className={`font-bold text-lg tracking-tight transition-colors truncate whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                Helpdesk
+              </span>
+            </>
           )}
         </div>
 

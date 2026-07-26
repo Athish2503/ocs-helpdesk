@@ -89,9 +89,10 @@ export default function LoginPage() {
         
         {/* Logo */}
         <Link href="/">
-        <div className="flex items-center space-x-3 z-10 cursor-pointer">
+        <div className="flex items-center gap-2.5 z-10 cursor-pointer">
           <OcsLogo className="h-8 w-auto shrink-0" color="#ffffff" />
-          <span className="font-extrabold text-xl tracking-tight text-white font-display" >OCS Helpdesk</span>
+          <span className="text-white/40 font-light text-xl">|</span>
+          <span className="font-extrabold text-xl tracking-tight text-white font-display" >Helpdesk</span>
         </div>
         </Link>
 
