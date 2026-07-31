@@ -4,7 +4,6 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { 
-  Ticket,
   Lock, 
   Eye, 
   EyeOff, 
@@ -16,6 +15,7 @@ import {
   X
 } from "lucide-react";
 import Loader from "../../components/Loader";
+import OcsLogo from "../../components/OcsLogo";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -283,9 +283,7 @@ export default function ResetPasswordPage() {
         {/* Logo */}
         <Link href="/">
           <div className="flex items-center gap-2.5 z-10 cursor-pointer">
-            <div className="w-9 h-9 bg-white flex items-center justify-center rounded-lg shadow-md">
-              <Ticket className="w-5.5 h-5.5 text-[#38b1f7]" />
-            </div>
+            <OcsLogo className="h-8 w-auto shrink-0" color="#ffffff" />
             <span className="text-white/40 font-light text-xl">|</span>
             <span className="font-extrabold text-xl tracking-tight text-white font-display">Helpdesk</span>
           </div>
@@ -311,6 +309,17 @@ export default function ResetPasswordPage() {
       <div className="w-full md:w-[55%] flex flex-col justify-center items-center p-6 sm:p-10 md:p-16 lg:p-24 bg-white min-h-screen">
         <div className="w-full max-w-[420px] space-y-8">
           
+          {/* Mobile Logo */}
+          <div className="flex md:hidden justify-center mb-6">
+            <Link href="/">
+              <div className="flex items-center gap-2.5 cursor-pointer">
+                <OcsLogo className="h-8 w-auto shrink-0" color="#38b1f7" />
+                <span className="text-slate-350 font-light text-xl">|</span>
+                <span className="font-extrabold text-xl tracking-tight text-slate-900 font-display">Helpdesk</span>
+              </div>
+            </Link>
+          </div>
+
           {/* Form Header */}
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-display">

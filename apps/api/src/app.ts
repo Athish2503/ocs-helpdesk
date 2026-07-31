@@ -20,7 +20,10 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use("/uploads", express.static("uploads"));
+// KB article images are public (they appear in the public-facing knowledge base).
+// Ticket attachments must ONLY be served through the authenticated API endpoint.
+// DO NOT add a blanket "/uploads" static route — it would expose ticket files without auth.
+app.use("/uploads/kb", express.static("uploads/kb"));
 
 // Swagger documentation
 setupSwagger(app);

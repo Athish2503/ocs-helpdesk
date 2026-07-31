@@ -17,6 +17,7 @@ import {
   Clock,
   BarChart2,
   Settings,
+  X,
 } from "lucide-react";
 
 type ActiveTab =
@@ -37,6 +38,8 @@ interface AdminSidebarProps {
   onTabChange?: (tab: string) => void;
   onLogout: () => void;
   isDark: boolean;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 const NAV_ITEMS = [
@@ -62,6 +65,8 @@ export default function AdminSidebar({
   onTabChange,
   onLogout,
   isDark,
+  isMobileOpen,
+  onCloseMobile,
 }: AdminSidebarProps) {
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -85,6 +90,9 @@ export default function AdminSidebar({
     } else {
       router.push(href);
     }
+    if (onCloseMobile) {
+      onCloseMobile();
+    }
   };
 
   const isActive = (id: string) => {
@@ -107,52 +115,64 @@ export default function AdminSidebar({
   const visibleAdminItems = ADMIN_NAV_ITEMS.filter(item => canAccessNavItem(item.id));
 
   return (
-    <aside
-      className={`
-        admin-sidebar flex flex-col border-r shrink-0 z-40 relative
-        hidden md:flex
-        ${isCollapsed ? "w-[68px]" : "w-[240px]"}
-        ${isDark
-          ? "bg-[#0c1525]/80 backdrop-blur-md border-white/[0.06]"
-          : "bg-white border-slate-200/80"}
-      `}
-    >
-      {/* ── Brand Header ─────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 py-4 border-b border-inherit h-[64px] shrink-0">
-        <div className="flex items-center gap-2 overflow-hidden min-w-0">
-          <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
-          {!isCollapsed && (
-            <>
-              <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
-              <span className={`font-bold text-lg tracking-tight transition-colors truncate whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Helpdesk
-              </span>
-            </>
-          )}
+    <>
+      {isMobileOpen && (
+        <div
+          onClick={onCloseMobile}
+          className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm transition-opacity duration-300"
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`
+          admin-sidebar flex flex-col border-r shrink-0 z-50
+          fixed md:relative inset-y-0 left-0 transform md:transform-none transition-transform duration-300 ease-in-out
+          ${isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+          ${isCollapsed && !isMobileOpen ? "w-[68px]" : "w-[240px]"}
+          ${isDark
+            ? "bg-[#0c1525] border-white/[0.06] md:bg-[#0c1525]/80 md:backdrop-blur-md"
+            : "bg-white border-slate-200/80"}
+        `}
+      >
+        {/* ── Brand Header ─────────────────────────────────────────── */}
+        <div className="flex items-center justify-between px-4 py-4 border-b border-inherit h-[64px] shrink-0">
+          <div className="flex items-center gap-2 overflow-hidden min-w-0">
+            <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
+            {(!isCollapsed || isMobileOpen) && (
+              <>
+                <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
+                <span className={`font-bold text-lg tracking-tight transition-colors truncate whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  Helpdesk
+                </span>
+              </>
+            )}
+          </div>
+
+          <button
+            onClick={onCloseMobile ? onCloseMobile : toggleCollapse}
+            className={`
+              p-1.5 rounded-lg border shrink-0 transition-all duration-150
+              ${isDark
+                ? "border-white/10 text-slate-500 hover:text-white hover:bg-white/[0.06]"
+                : "border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100"}
+            `}
+            aria-label={onCloseMobile ? "Close sidebar" : (isCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+            title={onCloseMobile ? "Close sidebar" : (isCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+          >
+            {onCloseMobile ? (
+              <X className="w-3.5 h-3.5" />
+            ) : isCollapsed ? (
+              <ChevronRight className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronLeft className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
 
-        <button
-          onClick={toggleCollapse}
-          className={`
-            p-1.5 rounded-lg border shrink-0 transition-all duration-150
-            ${isDark
-              ? "border-white/10 text-slate-500 hover:text-white hover:bg-white/[0.06]"
-              : "border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100"}
-          `}
-          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {isCollapsed
-            ? <ChevronRight className="w-3.5 h-3.5" />
-            : <ChevronLeft className="w-3.5 h-3.5" />
-          }
-        </button>
-      </div>
-
       {/* ── Navigation ───────────────────────────────────────────── */}
-      <nav className={`flex-1 ${isCollapsed ? "overflow-y-visible" : "overflow-y-auto overflow-x-hidden"} px-3 py-3 space-y-0.5`}>
+      <nav className={`flex-1 ${isCollapsed && !isMobileOpen ? "overflow-y-visible" : "overflow-y-auto overflow-x-hidden"} px-3 py-3 space-y-0.5`}>
         {/* Main nav */}
-        {!isCollapsed && (
+        {!(isCollapsed && !isMobileOpen) && (
           <p className="admin-section-label">Main</p>
         )}
         {NAV_ITEMS.map((item) => (
@@ -160,7 +180,7 @@ export default function AdminSidebar({
             key={item.id}
             item={item}
             active={isActive(item.id)}
-            collapsed={isCollapsed}
+            collapsed={isCollapsed && !isMobileOpen}
             isDark={isDark}
             onClick={() => navigate(item.href, item.id)}
           />
@@ -169,7 +189,7 @@ export default function AdminSidebar({
         {/* Admin-only nav based on permissions */}
         {visibleAdminItems.length > 0 && (
           <>
-            {!isCollapsed && (
+            {!(isCollapsed && !isMobileOpen) && (
               <p className="admin-section-label">Administration</p>
             )}
             {visibleAdminItems.map((item) => (
@@ -177,7 +197,7 @@ export default function AdminSidebar({
                 key={item.id}
                 item={item}
                 active={isActive(item.id)}
-                collapsed={isCollapsed}
+                collapsed={isCollapsed && !isMobileOpen}
                 isDark={isDark}
                 onClick={() => navigate(item.href, item.id)}
               />
@@ -187,18 +207,24 @@ export default function AdminSidebar({
 
 
         {/* KB Section */}
-        {!isCollapsed && (
+        {!(isCollapsed && !isMobileOpen) && (
           <p className="admin-section-label">Content</p>
         )}
         <NavItem
           item={KB_ITEM}
           active={isActive("kb")}
-          collapsed={isCollapsed}
+          collapsed={isCollapsed && !isMobileOpen}
           isDark={isDark}
-          onClick={() => router.push(KB_ITEM.href)}
+          onClick={() => {
+            router.push(KB_ITEM.href);
+            if (onCloseMobile) {
+              onCloseMobile();
+            }
+          }}
         />
       </nav>
-    </aside>
+      </aside>
+    </>
   );
 }
 

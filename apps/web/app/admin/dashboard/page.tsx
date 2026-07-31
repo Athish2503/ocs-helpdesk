@@ -29,6 +29,7 @@ import {
   Upload,
   Minus,
   ChevronDown,
+  ChevronLeft,
   MessageSquare,
   Eye,
   EyeOff,
@@ -1585,7 +1586,7 @@ export default function AdminDashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
 
             {/* Ticket List */}
-            <div className={`lg:col-span-3 admin-card ${isDark ? "admin-dark" : ""} overflow-hidden`}>
+            <div className={`lg:col-span-3 admin-card ${isDark ? "admin-dark" : ""} overflow-hidden ${selectedTicket ? "hidden lg:block" : "block"}`}>
               {/* Toolbar */}
               <div className={`px-5 py-4 border-b flex flex-col gap-4 ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1772,7 +1773,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Detail Panel */}
-            <div className={`lg:col-span-2 admin-card sticky top-6 ${isDark ? "admin-dark" : ""} overflow-hidden`}>
+            <div className={`lg:col-span-2 admin-card sticky top-6 ${isDark ? "admin-dark" : ""} overflow-hidden ${selectedTicket ? "block" : "hidden lg:block"}`}>
               {selectedTicket ? (
                 <div className="flex flex-col h-full max-h-[85vh]">
                   {/* Panel header */}
@@ -1799,8 +1800,9 @@ export default function AdminDashboard() {
                       </div>
                       <h3 className={`text-sm font-semibold leading-tight ${isDark ? "text-white" : "text-slate-900"}`}>{selectedTicket.title}</h3>
                     </div>
-                    <button onClick={() => setSelectedTicket(null)} className={`p-1.5 rounded-lg transition-colors shrink-0 ${isDark ? "text-slate-500 hover:text-white hover:bg-white/[0.05]" : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"}`}>
-                      <X className="w-4 h-4" />
+                    <button onClick={() => setSelectedTicket(null)} className={`p-1.5 rounded-lg transition-colors shrink-0 flex items-center justify-center ${isDark ? "text-slate-500 hover:text-white hover:bg-white/[0.05]" : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"}`}>
+                      <ChevronLeft className="w-4 h-4 md:hidden" />
+                      <X className="w-4 h-4 hidden md:block" />
                     </button>
                   </div>
 
@@ -2296,6 +2298,45 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
+                  {/* Attachments Panel */}
+                  {selectedTicket.attachments && selectedTicket.attachments.length > 0 && (
+                    <div className={`px-5 pb-4 border-t pt-4 ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
+                      <h4 className={`text-xs font-semibold uppercase tracking-wider mb-3 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        <Upload className="w-3.5 h-3.5 inline mr-1.5" />
+                        Attachments ({selectedTicket.attachments.length})
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedTicket.attachments.map((att) => {
+                          const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+                          const downloadUrl = `${API_URL}/tickets/${selectedTicket.id}/attachments/${att.id}`;
+                          const isImage = att.mimeType?.startsWith("image/");
+                          return (
+                            <a
+                              key={att.id}
+                              href={downloadUrl}
+                              download={att.filename}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Download: ${att.filename}`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all hover:scale-[1.02] ${
+                                isDark
+                                  ? "bg-slate-800/60 border-white/[0.07] text-slate-300 hover:bg-slate-700/60 hover:text-white"
+                                  : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-800"
+                              }`}
+                            >
+                              {isImage ? (
+                                <Eye className="w-3 h-3 shrink-0 text-[#38b1f7]" />
+                              ) : (
+                                <FileText className="w-3 h-3 shrink-0 text-[#38b1f7]" />
+                              )}
+                              <span className="max-w-[140px] truncate">{att.filename}</span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Reply box */}
                   <div className={`px-5 py-4 border-t ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
                     <form onSubmit={submitTicketReply} className="flex gap-2">
@@ -2319,6 +2360,7 @@ export default function AdminDashboard() {
                     </form>
                   </div>
                 </div>
+
               ) : (
                 <div className="h-64">
                   <EmptyState icon={<Ticket className="w-8 h-8" />} title="Select a ticket" description="Click any ticket in the list to view details, assign agents, and reply." isDark={isDark} />

@@ -47,6 +47,7 @@ router.get("/me/crm-details", getMyCrmDetailsHandler);
 // The server will push 'crm.sync' events whenever CRM data for this customer changes.
 router.get("/me/events", async (req: Request, res: Response, _next: NextFunction) => {
   const userId = req.user!.id;
+  const userRole = req.user!.role;
 
   // Resolve crmCustomerId for targeted broadcast routing
   const user = await prisma.user.findUnique({
@@ -59,8 +60,9 @@ router.get("/me/events", async (req: Request, res: Response, _next: NextFunction
   // Generate a unique connection ID so the same user can open multiple tabs
   const connectionId = crypto.randomUUID();
 
-  // Register and start streaming — sseManager handles headers, ping, and cleanup
-  sseManager.addClient(connectionId, userId, crmCustomerId, res);
+  // Register and start streaming — sseManager handles headers, ping, and cleanup.
+  // The role is stored so broadcastToUsersWithRole() can target e.g. all ADMINs.
+  sseManager.addClient(connectionId, userId, userRole, crmCustomerId, res);
 });
 
 

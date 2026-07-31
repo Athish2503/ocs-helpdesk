@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import AdminSidebar from "./AdminSidebar";
 import AdminHeader from "./AdminHeader";
 import { useToast } from "../../context/ToastContext";
+import { BarChart2, MessageSquare, Building, Users, Menu } from "lucide-react";
 
 interface AdminShellProps {
   user: { name: string; role: string; permissions?: string[] };
@@ -35,6 +36,8 @@ export default function AdminShell({
   isDark,
   onToggleTheme,
 }: AdminShellProps) {
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
   return (
     <div
       className={`
@@ -59,6 +62,8 @@ export default function AdminShell({
         onTabChange={onTabChange}
         onLogout={onLogout}
         isDark={isDark}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Main workspace */}
@@ -72,17 +77,81 @@ export default function AdminShell({
           onRefresh={onRefresh}
           onLogout={onLogout}
           user={user}
+          onToggleMobileSidebar={() => setIsMobileSidebarOpen(true)}
         >
           {headerActions}
         </AdminHeader>
 
         <main
-          className="flex-1 overflow-y-auto"
+          className="flex-1 overflow-y-auto pb-20 md:pb-0"
           id="admin-main-content"
           tabIndex={-1}
         >
           {children}
         </main>
+      </div>
+
+      {/* Bottom Navigation for Mobile (Safe Area Aware) */}
+      <div className={`fixed bottom-0 left-0 right-0 z-40 md:hidden h-16 border-t flex items-center justify-around transition-colors duration-300 ${
+        isDark 
+          ? 'bg-[#0f172a]/95 backdrop-blur-lg border-white/[0.08] text-slate-400 shadow-[0_-4px_16px_rgba(0,0,0,0.5)]' 
+          : 'bg-white/95 backdrop-blur-lg border-slate-200 text-slate-500 shadow-[0_-4px_12px_rgba(148,163,184,0.1)]'
+      }`} style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+        <button
+          onClick={() => { if (onTabChange) onTabChange("overview"); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            activeTab === "overview" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Overview"
+          type="button"
+        >
+          <BarChart2 className="w-5 h-5" />
+          <span className="text-[10px]">Overview</span>
+        </button>
+        <button
+          onClick={() => { if (onTabChange) onTabChange("tickets"); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            activeTab === "tickets" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Tickets Queue"
+          type="button"
+        >
+          <MessageSquare className="w-5 h-5" />
+          <span className="text-[10px]">Tickets</span>
+        </button>
+        <button
+          onClick={() => { if (onTabChange) onTabChange("clients"); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            activeTab === "clients" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Client Accounts"
+          type="button"
+        >
+          <Building className="w-5 h-5" />
+          <span className="text-[10px]">Clients</span>
+        </button>
+        <button
+          onClick={() => { if (onTabChange) onTabChange("teams"); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            activeTab === "teams" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Teams"
+          type="button"
+        >
+          <Users className="w-5 h-5" />
+          <span className="text-[10px]">Teams</span>
+        </button>
+        <button
+          onClick={() => setIsMobileSidebarOpen(true)}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            isMobileSidebarOpen ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="More"
+          type="button"
+        >
+          <Menu className="w-5 h-5" />
+          <span className="text-[10px]">More</span>
+        </button>
       </div>
     </div>
   );

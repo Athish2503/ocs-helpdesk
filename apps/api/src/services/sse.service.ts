@@ -4,18 +4,22 @@ import type { Response } from "express";
  * Server-Sent Events (SSE) Manager
  *
  * Manages persistent SSE connections from authenticated browser clients.
- * When a CRM sync event is processed, the relevant connected client(s)
- * are immediately notified, triggering a targeted data refresh in the UI.
+ * When a ticket assignment or CRM sync event is processed, the relevant
+ * connected client(s) are immediately notified, triggering a targeted
+ * data refresh in the UI.
  *
  * Design decisions:
- * - Keyed by userId (not crmCustomerId) to allow multi-session support
+ * - Keyed by connectionId (UUID) to allow multi-session / multi-tab support
  * - A single user can have multiple open SSE connections (different tabs)
+ * - Events are broadcast by userId for targeted delivery (e.g. assignment)
  * - Events are also broadcast by crmCustomerId for admin monitoring use cases
+ * - broadcastToAll is only used for admin-wide events (not ticket updates)
  * - Keep-alive pings are sent every 30s to prevent proxy/load-balancer timeout
  */
 
 interface SseClient {
   userId: string;
+  role: string;
   crmCustomerId: string | null;
   res: Response;
   connectedAt: Date;
@@ -35,33 +39,124 @@ class SseManager {
    * Register a new SSE client connection.
    * Sets up the streaming headers and schedules cleanup on disconnect.
    */
-  addClient(connectionId: string, userId: string, crmCustomerId: string | null, res: Response): void {
+  addClient(
+    connectionId: string,
+    userId: string,
+    role: string,
+    crmCustomerId: string | null,
+    res: Response
+  ): void {
     // Set SSE headers
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
     res.setHeader("X-Accel-Buffering", "no"); // Disable Nginx buffering
+
     res.flushHeaders();
 
     // Register the client
-    this.clients.set(connectionId, { userId, crmCustomerId, res, connectedAt: new Date() });
-    console.log(`[SSE] Client connected: userId=${userId}, connId=${connectionId}. Total clients: ${this.clients.size}`);
+    this.clients.set(connectionId, { userId, role, crmCustomerId, res, connectedAt: new Date() });
+    console.log(
+      `[SSE] Client connected: userId=${userId}, role=${role}, connId=${connectionId}. Total clients: ${this.clients.size}`
+    );
 
     // Send initial connection confirmation event
-    this.sendToConnection(connectionId, "connected", { message: "SSE stream established", timestamp: new Date().toISOString() });
+    this.sendToConnection(connectionId, "connected", {
+      message: "SSE stream established",
+      timestamp: new Date().toISOString(),
+    });
 
     // Clean up on client disconnect
     res.on("close", () => {
       this.clients.delete(connectionId);
-      console.log(`[SSE] Client disconnected: userId=${userId}, connId=${connectionId}. Total clients: ${this.clients.size}`);
+      console.log(
+        `[SSE] Client disconnected: userId=${userId}, connId=${connectionId}. Total clients: ${this.clients.size}`
+      );
     });
+  }
+
+  /**
+   * Send an event to all connections belonging to a specific user (all their tabs).
+   * Primary method for ticket assignment / ownership change notifications.
+   */
+  broadcastToUser(
+    userId: string,
+    eventName: string,
+    payload: Record<string, unknown>
+  ): void {
+    let notified = 0;
+    for (const [connId, client] of this.clients) {
+      if (client.userId === userId) {
+        this.sendToConnection(connId, eventName, payload);
+        notified++;
+      }
+    }
+    if (notified > 0) {
+      console.log(
+        `[SSE] Pushed '${eventName}' to ${notified} connection(s) for userId=${userId}`
+      );
+    }
+  }
+
+  /**
+   * Send an event to all connected users with a specific role.
+   * Used to notify all admins of ticket creation/updates.
+   */
+  broadcastToUsersWithRole(
+    role: string,
+    eventName: string,
+    payload: Record<string, unknown>
+  ): void {
+    let notified = 0;
+    const notifiedUsers = new Set<string>();
+    for (const [connId, client] of this.clients) {
+      if (client.role === role) {
+        this.sendToConnection(connId, eventName, payload);
+        notifiedUsers.add(client.userId);
+        notified++;
+      }
+    }
+    if (notified > 0) {
+      console.log(
+        `[SSE] Pushed '${eventName}' to ${notified} connection(s) for role=${role} (${notifiedUsers.size} unique users)`
+      );
+    }
+  }
+
+  /**
+   * Send an event to all connections belonging to a set of user IDs.
+   * Used for team broadcasts — notify all members of an assigned team.
+   */
+  broadcastToUsers(
+    userIds: string[],
+    eventName: string,
+    payload: Record<string, unknown>
+  ): void {
+    if (userIds.length === 0) return;
+    const targetSet = new Set(userIds);
+    let notified = 0;
+    for (const [connId, client] of this.clients) {
+      if (targetSet.has(client.userId)) {
+        this.sendToConnection(connId, eventName, payload);
+        notified++;
+      }
+    }
+    if (notified > 0) {
+      console.log(
+        `[SSE] Pushed '${eventName}' to ${notified} connection(s) for ${userIds.length} target users`
+      );
+    }
   }
 
   /**
    * Send a CRM sync event to all connections belonging to a specific CRM customer.
    * Used by the event queue after a successful entity sync to DB.
    */
-  broadcastToCrmCustomer(crmCustomerId: string, eventName: string, payload: Record<string, unknown>): void {
+  broadcastToCrmCustomer(
+    crmCustomerId: string,
+    eventName: string,
+    payload: Record<string, unknown>
+  ): void {
     let notified = 0;
     for (const [connId, client] of this.clients) {
       if (client.crmCustomerId === crmCustomerId) {
@@ -70,12 +165,15 @@ class SseManager {
       }
     }
     if (notified > 0) {
-      console.log(`[SSE] Pushed '${eventName}' to ${notified} connection(s) for crmCustomer=${crmCustomerId}`);
+      console.log(
+        `[SSE] Pushed '${eventName}' to ${notified} connection(s) for crmCustomer=${crmCustomerId}`
+      );
     }
   }
 
   /**
    * Send an event to all connected SSE clients (e.g., admin-level notifications).
+   * Use sparingly — prefer targeted broadcasts for ticket events.
    */
   broadcastToAll(eventName: string, payload: Record<string, unknown>): void {
     for (const connId of this.clients.keys()) {
@@ -86,7 +184,11 @@ class SseManager {
   /**
    * Send an event to a specific SSE connection by connection ID.
    */
-  private sendToConnection(connectionId: string, eventName: string, payload: Record<string, unknown>): void {
+  private sendToConnection(
+    connectionId: string,
+    eventName: string,
+    payload: Record<string, unknown>
+  ): void {
     const client = this.clients.get(connectionId);
     if (!client) return;
     try {

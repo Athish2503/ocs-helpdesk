@@ -53,6 +53,7 @@ import {
   UploadCloud,
   Eye,
   Image as ImageIcon,
+  Menu,
 } from "lucide-react";
 
 interface Category {
@@ -230,6 +231,8 @@ export default function CustomerDashboard() {
     setIsSidebarCollapsed(next);
     localStorage.setItem("customer_sidebar_collapsed", String(next));
   };
+
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   
   // Theme state
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -364,34 +367,12 @@ export default function CustomerDashboard() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [previewImageModal, setPreviewImageModal] = useState<{ url: string; name: string } | null>(null);
-  const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
   const [ticketSearch, setTicketSearch] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleResolveTicketCustomer = async (ticketId: string) => {
-    try {
-      setResolvingTicketId(ticketId);
-      const res = await fetchWithAuth(`/tickets/${ticketId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "RESOLVED" }),
-      });
-      if (res.ok) {
-        setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: "RESOLVED" } : t));
-        if (detailedTicket?.id === ticketId) {
-          setDetailedTicket(prev => prev ? { ...prev, status: "RESOLVED" } : null);
-        }
-        toast.success("Ticket marked as resolved!");
-      } else {
-        const err = await res.json().catch(() => ({}));
-        toast.error(err.message || "Failed to resolve ticket.");
-      }
-    } catch (error: any) {
-      toast.error(error.message || "An error occurred.");
-    } finally {
-      setResolvingTicketId(null);
-    }
-  };
+  // NOTE: Customers are NOT permitted to resolve tickets.
+  // Ticket resolution is exclusively performed by agents and administrators.
+  // The backend enforces this with a 403 guard — this comment documents the intentional absence of a resolve handler.
 
   const handleAddFiles = (newFiles: FileList | File[] | null) => {
     if (!newFiles) return;
@@ -1039,85 +1020,87 @@ export default function CustomerDashboard() {
       }`}></div>
 
       {/* 1. Sidebar Navigation */}
-      <aside className={`admin-sidebar border-r flex flex-col justify-between hidden md:flex shrink-0 z-40 relative ${
-        isSidebarCollapsed ? "w-[68px]" : "w-[240px]"
-      } ${
+      {isMobileSidebarOpen && (
+        <div
+          onClick={() => setIsMobileSidebarOpen(false)}
+          className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm transition-opacity duration-300"
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`admin-sidebar border-r flex flex-col justify-between shrink-0 z-50
+        fixed md:relative inset-y-0 left-0 transform md:transform-none transition-transform duration-300 ease-in-out
+        ${isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+        ${isSidebarCollapsed && !isMobileSidebarOpen ? "w-[68px]" : "w-[240px]"} ${
         isDark 
-          ? 'bg-[#0F172A]/70 backdrop-blur-md border-[#1E293B] text-[#F8FAFC]' 
-          : 'bg-white/80 backdrop-blur-md border-slate-200/80 text-slate-800'
+          ? 'bg-[#0F172A] border-[#1E293B] text-[#F8FAFC] md:bg-[#0F172A]/70 md:backdrop-blur-md' 
+          : 'bg-white border-slate-200/80 text-slate-800'
       }`}>
         {/* Brand Logo Header */}
-        <div className={`flex items-center border-b border-inherit h-[64px] shrink-0 transition-all duration-300 ${
-          isSidebarCollapsed ? "justify-between px-3" : "justify-between px-4 py-4"
-        }`}>
-          {!isSidebarCollapsed ? (
-            <>
-              <div className="flex items-center gap-2 overflow-hidden min-w-0">
-                <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
+        <div className={`flex items-center border-b border-inherit h-[64px] shrink-0 transition-all duration-300 justify-between px-4 py-4`}>
+          <div className="flex items-center gap-2 overflow-hidden min-w-0">
+            <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
+            {(!isSidebarCollapsed || isMobileSidebarOpen) && (
+              <>
                 <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
                 <span className={`font-bold text-lg tracking-tight transition-colors truncate whitespace-nowrap ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
                   Helpdesk
                 </span>
-              </div>
-              <button
-                onClick={toggleSidebar}
-                type="button"
-                className={`p-1.5 rounded-lg border transition-all duration-200 active:scale-95 shrink-0 ${
-                  isDark 
-                    ? 'border-white/10 text-slate-500 hover:text-white hover:bg-white/[0.06]' 
-                    : 'border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-                }`}
-                title="Collapse Sidebar"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-            </>
-          ) : (
-            <div className="flex items-center justify-between w-full">
-              <OcsLogo className="h-5 w-auto shrink-0" color="#38b1f7" />
-              <button
-                onClick={toggleSidebar}
-                type="button"
-                className={`p-1 rounded-lg border transition-all duration-200 active:scale-95 shrink-0 flex items-center justify-center ${
-                  isDark 
-                    ? 'border-white/10 text-[#38b1f7] hover:text-white hover:bg-white/[0.06]' 
-                    : 'border-slate-200 text-[#0d7fc0] hover:text-[#38b1f7] hover:bg-slate-100'
-                }`}
-                title="Expand Sidebar"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+              </>
+            )}
+          </div>
+          <button
+            onClick={() => {
+              if (isMobileSidebarOpen) {
+                setIsMobileSidebarOpen(false);
+              } else {
+                toggleSidebar();
+              }
+            }}
+            type="button"
+            className={`p-1.5 rounded-lg border transition-all duration-200 active:scale-95 shrink-0 ${
+              isDark 
+                ? 'border-white/10 text-slate-500 hover:text-white hover:bg-white/[0.06]' 
+                : 'border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+            }`}
+            title={isMobileSidebarOpen ? "Close Menu" : "Collapse Sidebar"}
+          >
+            {isMobileSidebarOpen ? (
+              <X className="w-3.5 h-3.5" />
+            ) : isSidebarCollapsed ? (
+              <ChevronRight className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronLeft className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
 
         {/* Nav List */}
-        <nav className={`flex-1 px-3 py-3 space-y-0.5 ${isSidebarCollapsed ? "overflow-y-visible" : "overflow-y-auto overflow-x-hidden"}`}>
+        <nav className={`flex-1 px-3 py-3 space-y-0.5 ${isSidebarCollapsed && !isMobileSidebarOpen ? "overflow-y-visible" : "overflow-y-auto overflow-x-hidden"}`}>
           <CustomerNavItem
             label="Dashboard"
             icon={BarChart2}
             active={activeTab === "dashboard"}
-            collapsed={isSidebarCollapsed}
+            collapsed={isSidebarCollapsed && !isMobileSidebarOpen}
             isDark={isDark}
-            onClick={() => { setActiveTab("dashboard"); setSelectedTicketId(null); setSelectedArticle(null); }}
+            onClick={() => { setActiveTab("dashboard"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
           />
 
           <CustomerNavItem
             label="My Profile"
             icon={User}
             active={activeTab === "profile"}
-            collapsed={isSidebarCollapsed}
+            collapsed={isSidebarCollapsed && !isMobileSidebarOpen}
             isDark={isDark}
-            onClick={() => { setActiveTab("profile"); setSelectedTicketId(null); setSelectedArticle(null); }}
+            onClick={() => { setActiveTab("profile"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
           />
           
           <CustomerNavItem
             label="My Tickets"
             icon={MessageSquare}
             active={activeTab === "tickets"}
-            collapsed={isSidebarCollapsed}
+            collapsed={isSidebarCollapsed && !isMobileSidebarOpen}
             isDark={isDark}
-            onClick={() => { setActiveTab("tickets"); setSelectedTicketId(null); setSelectedArticle(null); }}
+            onClick={() => { setActiveTab("tickets"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
             badge={activeTicketsCount}
           />
 
@@ -1125,18 +1108,18 @@ export default function CustomerDashboard() {
             label="Knowledge Base"
             icon={BookOpen}
             active={activeTab === "kb"}
-            collapsed={isSidebarCollapsed}
+            collapsed={isSidebarCollapsed && !isMobileSidebarOpen}
             isDark={isDark}
-            onClick={() => { setActiveTab("kb"); setSelectedTicketId(null); setSelectedArticle(null); }}
+            onClick={() => { setActiveTab("kb"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
           />
 
           <CustomerNavItem
             label="Settings"
             icon={Settings}
             active={activeTab === "settings"}
-            collapsed={isSidebarCollapsed}
+            collapsed={isSidebarCollapsed && !isMobileSidebarOpen}
             isDark={isDark}
-            onClick={() => { setActiveTab("settings"); setSelectedTicketId(null); setSelectedArticle(null); }}
+            onClick={() => { setActiveTab("settings"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
           />
         </nav>
       </aside>
@@ -1148,6 +1131,19 @@ export default function CustomerDashboard() {
           isDark ? 'bg-[#0F172A]/70 border-[#1E293B]' : 'bg-white/80 border-slate-200/80'
         }`}>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className={`
+                md:hidden p-2 rounded-lg border transition-all duration-150 active:scale-95 mr-1
+                ${isDark
+                  ? "border-[#1E293B] text-slate-350 hover:bg-white/[0.05]"
+                  : "border-slate-200 text-slate-605 hover:bg-slate-100 hover:text-slate-900"}
+              `}
+              title="Open Menu"
+              aria-label="Open Menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
             <div className="md:hidden shrink-0">
               <OcsLogo className="h-6 w-auto" color="#38b1f7" />
             </div>
@@ -1262,7 +1258,7 @@ export default function CustomerDashboard() {
 
         {/* 3. Main Dashboard Scroll Area */}
         <div className="flex-grow flex overflow-hidden">
-          <main className="flex-grow overflow-y-auto p-6 md:p-8 max-w-[1440px] w-full mx-auto space-y-6">
+          <main className="flex-grow overflow-y-auto p-4 sm:p-6 md:p-8 pb-20 md:pb-8 max-w-[1440px] w-full mx-auto space-y-6">
             
             {activeTab === "dashboard" && (
               <>
@@ -1447,77 +1443,122 @@ export default function CustomerDashboard() {
                         No support tickets submitted yet. Click &quot;Create Ticket&quot; to open your first ticket.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className={`border-b font-mono uppercase tracking-wider transition-colors ${
-                              isDark 
-                                ? 'border-[#1E293B] bg-slate-900/30 text-slate-400' 
-                                : 'border-slate-200 bg-slate-50 text-slate-500'
-                            }`}>
-                              <th className="p-4">Ticket</th>
-                              <th className="p-4">Category</th>
-                              <th className="p-4">Priority</th>
-                              <th className="p-4">Status</th>
-                              <th className="p-4">Last Updated</th>
-                              <th className="p-4 text-right">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody className={`divide-y transition-colors ${
-                            isDark ? 'divide-[#1E293B]' : 'divide-slate-100'
-                          }`}>
-                            {tickets.slice(0, 5).map(t => (
-                              <tr key={t.id} className={`transition-colors group ${
-                                isDark ? 'hover:bg-slate-900/40' : 'hover:bg-slate-50/70'
+                      <>
+                        {/* Desktop Table View */}
+                        <div className="hidden md:block overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className={`border-b font-mono uppercase tracking-wider transition-colors ${
+                                isDark 
+                                  ? 'border-[#1E293B] bg-slate-900/30 text-slate-400' 
+                                  : 'border-slate-200 bg-slate-50 text-slate-500'
                               }`}>
-                                <td className="p-4">
-                                  <div>
-                                    <p className={`font-semibold transition-colors ${
-                                      isDark 
-                                        ? 'text-slate-200 group-hover:text-[#38b1f7]' 
-                                        : 'text-slate-800 group-hover:text-[#0d7fc0]'
-                                    }`}>{t.title}</p>
-                                    <p className={`text-[10px] truncate max-w-[240px] mt-0.5 ${
-                                      isDark ? 'text-slate-400' : 'text-slate-500'
-                                    }`}>{t.description}</p>
-                                  </div>
-                                </td>
-                                <td className="p-4">
-                                  <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{t.category?.name}</span>
-                                </td>
-                                <td className="p-4">
-                                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${getPriorityStyle(t.priority)}`}>
-                                    {t.priority}
-                                  </span>
-                                </td>
-                                <td className="p-4">
-                                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${getStatusStyle(t.status)}`}>
-                                    {t.status}
-                                  </span>
-                                </td>
-                                <td className={`p-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                  {new Date(t.updatedAt).toLocaleDateString()}
-                                </td>
-                                <td className="p-4 text-right">
-                                  <button
-                                    onClick={() => {
-                                      setActiveTab("tickets");
-                                      setSelectedTicketId(t.id);
-                                    }}
-                                    className={`px-3 py-1 border rounded-lg transition-all ${
-                                      isDark 
-                                        ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/50' 
-                                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                                    }`}
-                                  >
-                                    Discuss
-                                  </button>
-                                </td>
+                                <th className="p-4">Ticket</th>
+                                <th className="p-4">Category</th>
+                                <th className="p-4">Priority</th>
+                                <th className="p-4">Status</th>
+                                <th className="p-4">Last Updated</th>
+                                <th className="p-4 text-right">Actions</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                            </thead>
+                            <tbody className={`divide-y transition-colors ${
+                              isDark ? 'divide-[#1E293B]' : 'divide-slate-100'
+                            }`}>
+                              {tickets.slice(0, 5).map(t => (
+                                <tr key={t.id} className={`transition-colors group ${
+                                  isDark ? 'hover:bg-slate-900/40' : 'hover:bg-slate-50/70'
+                                }`}>
+                                  <td className="p-4">
+                                    <div>
+                                      <p className={`font-semibold transition-colors ${
+                                        isDark 
+                                          ? 'text-slate-200 group-hover:text-[#38b1f7]' 
+                                          : 'text-slate-800 group-hover:text-[#0d7fc0]'
+                                      }`}>{t.title}</p>
+                                      <p className={`text-[10px] truncate max-w-[240px] mt-0.5 ${
+                                        isDark ? 'text-slate-400' : 'text-slate-500'
+                                      }`}>{t.description}</p>
+                                    </div>
+                                  </td>
+                                  <td className="p-4">
+                                    <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{t.category?.name}</span>
+                                  </td>
+                                  <td className="p-4">
+                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${getPriorityStyle(t.priority)}`}>
+                                      {t.priority}
+                                    </span>
+                                  </td>
+                                  <td className="p-4">
+                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${getStatusStyle(t.status)}`}>
+                                      {t.status}
+                                    </span>
+                                  </td>
+                                  <td className={`p-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    {new Date(t.updatedAt).toLocaleDateString()}
+                                  </td>
+                                  <td className="p-4 text-right">
+                                    <button
+                                      onClick={() => {
+                                        setActiveTab("tickets");
+                                        setSelectedTicketId(t.id);
+                                      }}
+                                      className={`px-3 py-1 border rounded-lg transition-all ${
+                                        isDark 
+                                          ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/50' 
+                                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                      }`}
+                                    >
+                                      Discuss
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Mobile Card-based View */}
+                        <div className="block md:hidden divide-y divide-slate-100 dark:divide-[#1E293B]">
+                          {tickets.slice(0, 5).map(t => (
+                            <div key={t.id} className="p-4 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="font-mono text-[10px] font-bold text-[#38b1f7] bg-[#38b1f7]/10 px-2 py-0.5 rounded-md border border-[#38b1f7]/25">
+                                  #TK-{t.id.slice(0, 8).toUpperCase()}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded text-[9px] font-bold border ${getStatusStyle(t.status)}`}>
+                                  {t.status}
+                                </span>
+                              </div>
+                              <div className="space-y-1">
+                                <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">{t.title}</h4>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">{t.description}</p>
+                              </div>
+                              <div className="flex items-center justify-between pt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                                <span>Category: <strong className="text-slate-700 dark:text-slate-300">{t.category?.name}</strong></span>
+                                <span className={`font-mono font-semibold ${getPriorityStyle(t.priority)} px-1.5 py-0.5 rounded border`}>
+                                  {t.priority}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-white/[0.04]">
+                                <span className="text-[10px]">Updated: {new Date(t.updatedAt).toLocaleDateString()}</span>
+                                <button
+                                  onClick={() => {
+                                    setActiveTab("tickets");
+                                    setSelectedTicketId(t.id);
+                                  }}
+                                  className={`px-4 py-2 border rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                                    isDark 
+                                      ? 'bg-slate-850 text-slate-200 border-slate-750' 
+                                      : 'bg-slate-100 hover:bg-slate-200 text-slate-705 border-slate-250'
+                                  }`}
+                                >
+                                  Discuss
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </>
                     )}
                   </div>
                 </section>
@@ -2040,7 +2081,7 @@ export default function CustomerDashboard() {
               return (
                 <div className="grid lg:grid-cols-12 gap-8 items-start h-full">
                   {/* Tickets list panel (5 cols if drawer is active, 12 if not) */}
-                  <div className={`${selectedTicketId ? "lg:col-span-5" : "lg:col-span-12"} space-y-4 transition-all duration-300`}>
+                  <div className={`${selectedTicketId ? "hidden lg:block lg:col-span-5" : "block lg:col-span-12"} space-y-4 transition-all duration-300`}>
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                       <h3 className={`text-xs font-bold uppercase tracking-wider shrink-0 ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>My Tickets</h3>
 
@@ -2240,41 +2281,20 @@ export default function CustomerDashboard() {
                           </div>
                           
                           <div className="flex items-center space-x-2">
-                            {(detailedTicket.status === "OPEN" || detailedTicket.status === "IN_PROGRESS") && (
-                              <button
-                                type="button"
-                                disabled={resolvingTicketId === detailedTicket.id}
-                                onClick={() => handleResolveTicketCustomer(detailedTicket.id)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-                                  isDark
-                                    ? "bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-900/60"
-                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                                }`}
-                                title="Mark ticket as resolved"
-                              >
-                                {resolvingTicketId === detailedTicket.id ? (
-                                  <>
-                                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-500" />
-                                    <span>Resolving...</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
-                                    <span>Mark Resolved</span>
-                                  </>
-                                )}
-                              </button>
-                            )}
+                            {/* Resolve/Close actions are staff-only — customers cannot resolve tickets */}
 
                             <button
                               onClick={() => setSelectedTicketId(null)}
-                              className={`p-1.5 rounded transition-colors ${
+                              className={`p-1.5 rounded transition-colors flex items-center justify-center ${
                                 isDark 
                                   ? 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white' 
                                   : 'bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200'
                               }`}
+                              title="Back to Tickets"
+                              aria-label="Back to Tickets"
                             >
-                              <X className="w-4 h-4" />
+                              <ChevronLeft className="w-4 h-4 md:hidden" />
+                              <X className="w-4 h-4 hidden md:block" />
                             </button>
                           </div>
                         </div>
@@ -2310,7 +2330,9 @@ export default function CustomerDashboard() {
                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                   {detailedTicket.attachments.map((att: any) => {
                                     const isImage = att.mimeType?.startsWith("image/") || att.filename?.match(/\.(jpg|jpeg|png|gif|webp)$/i);
-                                    const fileUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace("/api", "") || "http://localhost:4000"}${att.filePath}`;
+                                    // Use the authenticated API endpoint — works in both dev and production
+                                    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+                                    const fileUrl = `${API_URL}/tickets/${detailedTicket.id}/attachments/${att.id}`;
                                     return (
                                       <div key={att.id} className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.05] p-2 bg-slate-50/50 dark:bg-white/[0.01] flex flex-col justify-between h-[125px]">
                                         {isImage ? (
@@ -2318,12 +2340,12 @@ export default function CustomerDashboard() {
                                             <img src={fileUrl} alt={att.filename} className="max-h-full max-w-full object-contain" />
                                           </a>
                                         ) : (
-                                          <div className="w-full h-[65px] rounded bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+                                          <a href={fileUrl} download={att.filename} className="w-full h-[65px] rounded bg-slate-100 dark:bg-slate-950 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-900 transition-colors">
                                             <FileText className="w-6 h-6 text-slate-400" />
-                                          </div>
+                                          </a>
                                         )}
                                         <div className="flex flex-col min-w-0 mt-1.5">
-                                          <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-semibold text-sky-500 hover:underline truncate block" title={att.filename}>
+                                          <a href={fileUrl} download={att.filename} className="text-[10px] font-semibold text-sky-500 hover:underline truncate block" title={att.filename}>
                                             {att.filename}
                                           </a>
                                           {att.uploadedBy ? (
@@ -4374,6 +4396,63 @@ export default function CustomerDashboard() {
           </div>
         </div>
       )}
+
+      {/* Bottom Navigation for Mobile (Safe Area Aware) */}
+      <div className={`fixed bottom-0 left-0 right-0 z-40 md:hidden h-16 border-t flex items-center justify-around transition-colors duration-300 ${
+        isDark 
+          ? 'bg-[#0f172a]/95 backdrop-blur-lg border-white/[0.08] text-slate-400 shadow-[0_-4px_16px_rgba(0,0,0,0.5)]' 
+          : 'bg-white/95 backdrop-blur-lg border-slate-200 text-slate-500 shadow-[0_-4px_12px_rgba(148,163,184,0.1)]'
+      }`} style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+        <button
+          onClick={() => { setActiveTab("dashboard"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            activeTab === "dashboard" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Dashboard"
+          type="button"
+        >
+          <BarChart2 className="w-5 h-5" />
+          <span className="text-[10px]">Dashboard</span>
+        </button>
+        <button
+          onClick={() => { setActiveTab("tickets"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 relative ${
+            activeTab === "tickets" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Tickets"
+          type="button"
+        >
+          <MessageSquare className="w-5 h-5" />
+          <span className="text-[10px]">Tickets</span>
+          {activeTicketsCount > 0 && (
+            <span className="absolute top-2 right-[25%] min-w-[16px] h-4 flex items-center justify-center px-1 rounded-full text-[9px] font-mono font-bold bg-[#38b1f7] text-white">
+              {activeTicketsCount}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => { setActiveTab("kb"); setSelectedTicketId(null); setSelectedArticle(null); setIsMobileSidebarOpen(false); }}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            activeTab === "kb" ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Knowledge Base"
+          type="button"
+        >
+          <BookOpen className="w-5 h-5" />
+          <span className="text-[10px]">KB</span>
+        </button>
+        <button
+          onClick={() => setIsMobileSidebarOpen(true)}
+          className={`flex flex-col items-center gap-1 flex-1 py-2 h-full justify-center transition-all duration-200 active:scale-95 ${
+            isMobileSidebarOpen ? 'text-[#38b1f7] font-semibold scale-105' : 'text-slate-450'
+          }`}
+          aria-label="Menu"
+          type="button"
+        >
+          <Menu className="w-5 h-5" />
+          <span className="text-[10px]">Menu</span>
+        </button>
+      </div>
     </div>
   );
 }

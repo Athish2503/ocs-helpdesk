@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Sun, Moon, RefreshCw, LogOut } from "lucide-react";
+import { Sun, Moon, RefreshCw, LogOut, Menu } from "lucide-react";
 import LogoutTransition from "../LogoutTransition";
 import OcsLogo from "../OcsLogo";
 
@@ -15,6 +15,7 @@ interface AdminHeaderProps {
   onLogout?: () => void;
   user?: { name: string; role: string; permissions?: string[] };
   children?: React.ReactNode; // extra right-side actions
+  onToggleMobileSidebar?: () => void;
 }
 
 export default function AdminHeader({
@@ -27,6 +28,7 @@ export default function AdminHeader({
   onLogout,
   user,
   children,
+  onToggleMobileSidebar,
 }: AdminHeaderProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -42,6 +44,21 @@ export default function AdminHeader({
       >
         {/* Left: Title & Mobile Logo */}
         <div className="flex items-center gap-3 min-w-0 flex-1 mr-4">
+          {onToggleMobileSidebar && (
+            <button
+              onClick={onToggleMobileSidebar}
+              className={`
+                md:hidden p-2 rounded-lg border transition-all duration-150 active:scale-95 mr-1
+                ${isDark
+                  ? "border-white/10 text-slate-350 hover:bg-white/[0.05]"
+                  : "border-slate-200 text-slate-650 hover:bg-slate-100 hover:text-slate-900"}
+              `}
+              title="Open Menu"
+              aria-label="Open Menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
           <div className="md:hidden shrink-0">
             <OcsLogo className="h-6 w-auto" color="#38b1f7" />
           </div>

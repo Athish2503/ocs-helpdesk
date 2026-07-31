@@ -243,7 +243,7 @@ export default function PublicArticlePage({ params }: PageProps) {
         </article>
 
         {/* Sidebar: Table of Contents & Quick metadata */}
-        <aside className="lg:col-span-1 flex flex-col gap-6 print:hidden">
+        <aside className="hidden lg:flex lg:col-span-1 flex-col gap-6 print:hidden">
           {headings.length > 0 && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm sticky top-24">
               <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-3">
