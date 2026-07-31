@@ -2,6 +2,10 @@ import { prisma } from "../config/prisma.js";
 import { hashPassword } from "./password.js";
 import { DEFAULT_PERMISSIONS } from "../middleware/role.middleware.js";
 export async function seedInitialData() {
+    const existingUsersCount = await prisma.user.count();
+    if (existingUsersCount > 0) {
+        return; // Already seeded
+    }
     console.log("🌱  Seeding default role permissions...");
     for (const [role, permissions] of Object.entries(DEFAULT_PERMISSIONS)) {
         await prisma.rolePermission.upsert({

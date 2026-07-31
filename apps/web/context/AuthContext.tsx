@@ -190,16 +190,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async (redirectPath?: string) => {
     const refreshToken = getCookie("refreshToken");
     if (refreshToken) {
-      try {
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
-        await fetch(`${API_URL}/auth/logout`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken }),
-        });
-      } catch (err) {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+      fetch(`${API_URL}/auth/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      }).catch((err) => {
         console.error("Logout request to api failed:", err);
-      }
+      });
     }
 
     // Clear everything locally regardless of backend status

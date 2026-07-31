@@ -413,7 +413,9 @@ export async function addTicketMessage(ticketId, input, senderId, user) {
 /**
  * Update ticket status, priority, team, or agent.
  */
-export async function updateTicket(id, input, user) {
+export async function updateTicket(id, inputRaw, user) {
+    // Use a mutable local binding so the atomic ownership claim can update agentId
+    let input = inputRaw;
     const ticket = await getTicketById(id, user);
     // 1. Optimistic Concurrency Control (Prevent race conditions)
     if (input.updatedAt) {
@@ -448,6 +450,10 @@ export async function updateTicket(id, input, user) {
     // 2. Permission Checking for Assignment / Reassignment
     if (input.agentId !== undefined && input.agentId !== ticket.agentId) {
         const isAssigningSelf = input.agentId === user.id;
+        // Resolve the user's effective permissions once (shared by both branches)
+        const rolePerm = await prisma.rolePermission.findUnique({ where: { role: user.role } });
+        const userPermissions = rolePerm?.permissions ?? DEFAULT_PERMISSIONS[user.role] ?? [];
+        const hasAssignPermission = user.role === "ADMIN" || userPermissions.includes("assign_tickets");
         if (isAssigningSelf) {
             // Ensure assignee is staff member
             if (!isStaff) {
@@ -455,31 +461,65 @@ export async function updateTicket(id, input, user) {
                 error.statusCode = 403;
                 throw error;
             }
+            // ── Ownership Lock ────────────────────────────────────────────────────
+            // If the ticket already has an assigned agent and the requester does NOT
+            // have the assign_tickets permission (i.e. cannot override ownership),
+            // block the self-assignment to prevent duplicate ownership.
+            if (ticket.agentId !== null && !hasAssignPermission) {
+                const error = new Error("This ticket has already been claimed by another agent. " +
+                    "Contact a supervisor to transfer ownership.");
+                error.statusCode = 409;
+                throw error;
+            }
             // If assigned to a team, make sure agent is a member of that team, unless they have assign_tickets or are ADMIN
-            if (ticket.teamId) {
-                const rolePerm = await prisma.rolePermission.findUnique({ where: { role: user.role } });
-                const userPermissions = rolePerm?.permissions ?? DEFAULT_PERMISSIONS[user.role] ?? [];
-                const hasAssignPermission = user.role === "ADMIN" || userPermissions.includes("assign_tickets");
-                if (!hasAssignPermission) {
-                    const isMember = await prisma.team.findFirst({
-                        where: {
-                            id: ticket.teamId,
-                            members: { some: { id: user.id } },
-                        },
-                    });
-                    if (!isMember) {
-                        const error = new Error("Access denied: You must be a member of the assigned team to assign this ticket to yourself");
-                        error.statusCode = 403;
-                        throw error;
-                    }
+            if (ticket.teamId && !hasAssignPermission) {
+                const isMember = await prisma.team.findFirst({
+                    where: {
+                        id: ticket.teamId,
+                        members: { some: { id: user.id } },
+                    },
+                });
+                if (!isMember) {
+                    const error = new Error("Access denied: You must be a member of the assigned team to assign this ticket to yourself");
+                    error.statusCode = 403;
+                    throw error;
                 }
+            }
+            // ── Atomic Self-Assignment (race condition prevention) ─────────────────
+            // When the ticket is unowned (agentId is null), use updateMany with the
+            // agentId: null condition so only ONE concurrent claimant wins.
+            // If the ticket already has an owner and hasAssignPermission is true
+            // (admin override), we skip the atomic check and allow the reassignment.
+            if (ticket.agentId === null) {
+                const claimResult = await prisma.ticket.updateMany({
+                    where: { id, agentId: null },
+                    data: { agentId: user.id },
+                });
+                if (claimResult.count === 0) {
+                    // Another agent won the race — ticket was claimed between our read and write
+                    const error = new Error("This ticket was just claimed by another agent. Please refresh and try a different ticket.");
+                    error.statusCode = 409;
+                    throw error;
+                }
+                // Atomic claim succeeded — log it and continue with the rest of the update
+                await prisma.auditLog.create({
+                    data: {
+                        action: "TICKET_CLAIMED",
+                        entity: "Ticket",
+                        entityId: id,
+                        actorId: user.id,
+                        actorEmail: user.email,
+                        payload: JSON.stringify({ fromAgentId: null, toAgentId: user.id }),
+                    },
+                });
+                // Force agentId in the final update so it doesn't get set again below
+                // (the atomic updateMany already wrote it — we still proceed with
+                //  other fields like status/priority that may be in input)
+                input = { ...input, agentId: user.id };
             }
         }
         else {
             // Reassigning to another agent requires assign_tickets permission or ADMIN role
-            const rolePerm = await prisma.rolePermission.findUnique({ where: { role: user.role } });
-            const userPermissions = rolePerm?.permissions ?? DEFAULT_PERMISSIONS[user.role] ?? [];
-            const hasAssignPermission = user.role === "ADMIN" || userPermissions.includes("assign_tickets");
             if (!hasAssignPermission) {
                 const error = new Error("Access denied: You do not have permission to assign tickets to other agents");
                 error.statusCode = 403;

@@ -17,6 +17,7 @@ import {
   Sun,
   Moon,
   Ticket,
+  Loader2,
 } from "lucide-react";
 import Loader from "../../../components/Loader";
 
@@ -259,10 +260,7 @@ function AdminLoginForm() {
                 className="admin-btn admin-btn-primary w-full h-12 text-base"
               >
                 {isSubmitting ? (
-                  <>
-                    <Loader size={18} variant="inline" contrast={true} />
-                    Verifying…
-                  </>
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto" />
                 ) : (
                   <>
                     Sign in to Admin Console

@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Sun, Moon, RefreshCw, LogOut, Menu } from "lucide-react";
-import LogoutTransition from "../LogoutTransition";
 import OcsLogo from "../OcsLogo";
 
 interface AdminHeaderProps {
@@ -30,7 +29,7 @@ export default function AdminHeader({
   children,
   onToggleMobileSidebar,
 }: AdminHeaderProps) {
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
 
   return (
     <>
@@ -146,7 +145,7 @@ export default function AdminHeader({
               {onLogout && (
                 <button
                   type="button"
-                  onClick={() => setIsLoggingOut(true)}
+                  onClick={onLogout}
                   className={`
                     px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer shadow-sm
                     ${isDark
@@ -164,15 +163,6 @@ export default function AdminHeader({
           )}
         </div>
       </header>
-
-      {/* Clean Full-Screen Logout Transition */}
-      {onLogout && (
-        <LogoutTransition
-          isLoggingOut={isLoggingOut}
-          onComplete={() => onLogout()}
-          isDark={isDark}
-        />
-      )}
     </>
   );
 }

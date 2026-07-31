@@ -2,7 +2,6 @@
 
 import { useAuth } from "../../../context/AuthContext";
 import Loader from "../../../components/Loader";
-import LogoutTransition from "../../../components/LogoutTransition";
 import OcsLogo from "../../../components/OcsLogo";
 import { useToast } from "../../../context/ToastContext";
 import React, { useState, useEffect, useCallback } from "react";
@@ -368,7 +367,7 @@ export default function CustomerDashboard() {
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [previewImageModal, setPreviewImageModal] = useState<{ url: string; name: string } | null>(null);
   const [ticketSearch, setTicketSearch] = useState("");
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
 
   // NOTE: Customers are NOT permitted to resolve tickets.
   // Ticket resolution is exclusively performed by agents and administrators.
@@ -1231,7 +1230,9 @@ export default function CustomerDashboard() {
             {/* Logout Button (Top Right Corner) */}
             <button
               type="button"
-              onClick={() => setIsLoggingOut(true)}
+              onClick={async () => {
+                await logout();
+              }}
               className={`
                 px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer shadow-sm
                 ${isDark
@@ -1246,15 +1247,6 @@ export default function CustomerDashboard() {
             </button>
           </div>
         </header>
-
-        {/* Clean Full-Screen Logout Transition */}
-        <LogoutTransition
-          isLoggingOut={isLoggingOut}
-          onComplete={async () => {
-            await logout();
-          }}
-          isDark={isDark}
-        />
 
         {/* 3. Main Dashboard Scroll Area */}
         <div className="flex-grow flex overflow-hidden">
@@ -2864,18 +2856,18 @@ export default function CustomerDashboard() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
           <div className={`w-full overflow-hidden shadow-2xl border transition-all duration-500 rounded-2xl my-8 ${
-            ["select-domain", "select-subscription", "self-help"].includes(wizardStep) ? "max-w-2xl" : "max-w-xl"
+            ["select-domain", "select-subscription", "self-help"].includes(wizardStep) ? "max-w-4xl" : "max-w-3xl"
           } ${
             isDark ? 'glass-card border-white/[0.08]' : 'bg-white border-slate-200 shadow-2xl'
           }`}>
             {/* ── Modal Header with Step Progress ───────────────────────────── */}
-            <div className={`px-6 pt-5 pb-0 border-b transition-colors ${
+            <div className={`px-8 pt-6 pb-0 border-b transition-colors ${
               isDark ? 'border-[#1E293B]' : 'border-slate-100'
             }`}>
               {/* Title row */}
               <div className="flex items-start justify-between mb-4">
                 <div>
-                  <h3 className={`font-bold text-base tracking-tight ${
+                  <h3 className={`font-bold text-lg md:text-xl tracking-tight ${
                     isDark ? 'text-[#F8FAFC]' : 'text-slate-900'
                   }`}>
                     {wizardStep === "select-domain" && "Select Affected Domain"}
@@ -2884,8 +2876,8 @@ export default function CustomerDashboard() {
                     {wizardStep === "intake" && "New Support Request"}
                     {wizardStep === "routing" && "Review & Submit"}
                   </h3>
-                  <p className={`text-[11px] mt-0.5 ${
-                    isDark ? 'text-slate-400' : 'text-slate-550'
+                  <p className={`text-xs md:text-sm mt-1 transition-colors ${
+                    isDark ? 'text-slate-400' : 'text-slate-500'
                   }`}>
                     {wizardStep === "select-domain" && "Choose which domain is experiencing issues"}
                     {wizardStep === "select-subscription" && "Select the subscription plan and service linked to this domain"}
@@ -2968,9 +2960,9 @@ export default function CustomerDashboard() {
               });
 
               return (
-                <div className="p-6 space-y-6">
+                <div className="p-8 space-y-6">
                   <div className="space-y-4">
-                    <h4 className={`text-sm font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
+                    <h4 className={`text-base font-semibold ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
                       Select Affected Domain
                     </h4>
                     {loadingCrm ? (
@@ -2984,8 +2976,8 @@ export default function CustomerDashboard() {
                       <div className="space-y-6 max-h-[350px] overflow-y-auto pr-1">
                         
                         {/* Group 1: Registered with OCS */}
-                        <div className="space-y-2.5">
-                          <h5 className={`text-[10px] font-extrabold uppercase tracking-wider ${isDark ? 'text-[#38b1f7]' : 'text-sky-700'}`}>
+                        <div className="space-y-3">
+                          <h5 className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#38b1f7]' : 'text-sky-700'}`}>
                             Registered with OCS
                           </h5>
                           {ocsDomains.length > 0 ? (
@@ -3004,24 +2996,24 @@ export default function CustomerDashboard() {
                                       );
                                       setSelectedSubscriptionId(sub ? sub.crmSubscriptionId : "");
                                     }}
-                                    className={`p-3 rounded-xl border cursor-pointer text-left transition-all flex items-center justify-between ${
+                                    className={`p-4 rounded-xl border cursor-pointer text-left transition-all flex items-center justify-between ${
                                       isSelected
                                         ? isDark
-                                          ? "bg-sky-950/40 border-[#38b1f7]/60 shadow-[0_0_12px_rgba(56,177,247,0.1)]"
+                                          ? "bg-sky-955/40 border-[#38b1f7]/60 shadow-[0_0_12px_rgba(56,177,247,0.1)]"
                                           : "bg-sky-50 border-[#38b1f7] shadow-sm"
                                         : isDark
                                           ? "bg-slate-900/40 border-white/[0.04] hover:bg-slate-800/50 hover:border-white/[0.08]"
                                           : "bg-white border-slate-200 hover:bg-slate-55 hover:border-slate-350"
                                     }`}
                                   >
-                                    <div className="flex items-center gap-3">
-                                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                                    <div className="flex items-center gap-3.5">
+                                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
                                         isSelected ? "bg-[#38b1f7]/20 text-[#38b1f7]" : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 dark:text-slate-500"
                                       }`}>
                                         <Globe className="w-4 h-4" />
                                       </div>
                                       <div>
-                                        <p className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                        <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                           {d.domainName}
                                         </p>
                                       </div>
@@ -3032,19 +3024,19 @@ export default function CustomerDashboard() {
                               })}
                             </div>
                           ) : (
-                            <p className={`text-[11px] italic pl-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                            <p className={`text-xs italic pl-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                               No domains registered with OCS found.
                             </p>
                           )}
                         </div>
 
                         {/* Group 2: Other Domains */}
-                        <div className="space-y-2.5 pt-4 border-t border-slate-150 dark:border-white/[0.05]">
+                        <div className="space-y-3 pt-4 border-t border-slate-150 dark:border-white/[0.05]">
                           <div>
-                            <h5 className={`text-[10px] font-extrabold uppercase tracking-wider ${isDark ? 'text-amber-400/90' : 'text-amber-700'}`}>
+                            <h5 className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-amber-400/90' : 'text-amber-700'}`}>
                               Domains not registered through OCS
                             </h5>
-                            <div className={`mt-2 p-3 rounded-xl border text-[11px] leading-relaxed flex gap-2 ${
+                            <div className={`mt-2 p-3.5 rounded-xl border text-xs leading-relaxed flex gap-2 ${
                               isDark 
                                 ? 'bg-amber-950/20 border-amber-500/20 text-amber-400/90' 
                                 : 'bg-amber-50/60 border-amber-200 text-amber-800'
@@ -3067,7 +3059,7 @@ export default function CustomerDashboard() {
                                       setSelectedSubscriptionId("");
                                       setSelectedServiceId("");
                                     }}
-                                    className={`p-3 rounded-xl border cursor-pointer text-left transition-all flex items-center justify-between ${
+                                    className={`p-4 rounded-xl border cursor-pointer text-left transition-all flex items-center justify-between ${
                                       isSelected
                                         ? isDark
                                           ? "bg-amber-950/20 border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.06)]"
@@ -3077,14 +3069,14 @@ export default function CustomerDashboard() {
                                           : "bg-white border-slate-200 hover:bg-slate-55 hover:border-slate-350"
                                     }`}
                                   >
-                                    <div className="flex items-center gap-3">
-                                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                                    <div className="flex items-center gap-3.5">
+                                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
                                         isSelected ? "bg-amber-500/20 text-amber-500" : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 dark:text-slate-500"
                                       }`}>
                                         <Globe className="w-4 h-4" />
                                       </div>
                                       <div>
-                                        <p className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                        <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                           {d.domainName}
                                         </p>
                                       </div>
@@ -3095,7 +3087,7 @@ export default function CustomerDashboard() {
                               })}
                             </div>
                           ) : (
-                            <p className={`text-[11px] italic pl-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                            <p className={`text-xs italic pl-1 ${isDark ? 'text-slate-550' : 'text-slate-400'}`}>
                               No other domains found.
                             </p>
                           )}
@@ -3175,13 +3167,13 @@ export default function CustomerDashboard() {
                     )}
                   </div>
 
-                  <div className={`px-6 py-4 border-t flex items-center justify-between -mx-6 -mb-6 ${
+                  <div className={`px-8 py-5 border-t flex items-center justify-between -mx-8 -mb-8 ${
                     isDark ? 'border-[#1E293B] bg-slate-900/20' : 'border-slate-100 bg-slate-50/50'
                   }`}>
                     <button
                       type="button"
                       onClick={() => setShowCreateModal(false)}
-                      className={`text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${
+                      className={`text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors ${
                         isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                       }`}
                     >
@@ -3204,7 +3196,7 @@ export default function CustomerDashboard() {
                           }
                         }
                       }}
-                      className="btn-cyber h-9 px-5 text-xs flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none"
+                      className="btn-cyber h-11 px-6 text-sm flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none"
                     >
                       <span>{(() => {
                         if (!createForm.affectedDomain.trim()) return "Next";
@@ -3214,7 +3206,7 @@ export default function CustomerDashboard() {
                         const isOcs = reg === "OCS" || reg === "OCS (RC)" || reg === "WINS" || reg === "WINDS";
                         return isOcs ? "Next: Select Subscription" : "Next: Ticket Details";
                       })()}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -3230,13 +3222,13 @@ export default function CustomerDashboard() {
               );
 
               return (
-                <div className="p-6 space-y-6">
+                <div className="p-8 space-y-6">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <h4 className={`text-sm font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
+                      <h4 className={`text-base font-semibold ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
                         Select Subscribed Service
                       </h4>
-                      <span className={`text-[10px] px-2 py-0.5 rounded bg-[#38b1f7]/10 text-[#38b1f7] font-semibold`}>
+                      <span className={`text-xs px-2.5 py-1 rounded bg-[#38b1f7]/10 text-[#38b1f7] font-semibold`}>
                         {createForm.affectedDomain}
                       </span>
                     </div>
@@ -3249,7 +3241,7 @@ export default function CustomerDashboard() {
                             return (
                               <div
                                 key={sub.id || sub.crmSubscriptionId || `wiz-sub-${sIdx}`}
-                                className={`p-4 rounded-xl border transition-all text-left space-y-3.5 ${
+                                className={`p-5 rounded-xl border transition-all text-left space-y-4 ${
                                   hasSelectedServiceInSub
                                     ? isDark
                                       ? "bg-slate-900/50 border-[#38b1f7]/40 shadow-[0_0_12px_rgba(56,177,247,0.05)]"
@@ -3259,25 +3251,25 @@ export default function CustomerDashboard() {
                                       : "bg-white border-slate-200"
                                 }`}
                               >
-                                <div className="flex items-center gap-3 pb-2.5 border-b border-dashed border-slate-250 dark:border-white/[0.06]">
-                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center bg-[#38b1f7]/10 text-[#38b1f7]`}>
+                                <div className="flex items-center gap-3.5 pb-3 border-b border-dashed border-slate-250 dark:border-white/[0.06]">
+                                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center bg-[#38b1f7]/10 text-[#38b1f7]`}>
                                     <CreditCard className="w-4 h-4" />
                                   </div>
                                   <div>
-                                    <p className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                    <p className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                       {sub.planName}
                                     </p>
-                                    <p className={`text-[9px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                    <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                                       Subscription Plan — Started: {new Date(sub.startDate).toLocaleDateString()}
                                     </p>
                                   </div>
                                 </div>
 
-                                <div className="space-y-2">
-                                  <p className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-450'}`}>
+                                <div className="space-y-2.5">
+                                  <p className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-450'}`}>
                                     Select Service Under This Plan:
                                   </p>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     {sub.services && sub.services.length > 0 ? (
                                       sub.services.map((service: any) => {
                                         const isSelected = selectedSubscriptionId === sub.crmSubscriptionId && selectedServiceId === service.serviceId;
@@ -3289,7 +3281,7 @@ export default function CustomerDashboard() {
                                               setSelectedServiceId(service.serviceId);
                                               setSelectedServiceName(service.serviceName);
                                             }}
-                                            className={`p-3 rounded-lg border cursor-pointer text-left transition-all flex items-center justify-between group ${
+                                            className={`p-3.5 rounded-lg border cursor-pointer text-left transition-all flex items-center justify-between group ${
                                               isSelected
                                                 ? isDark
                                                   ? "bg-[#38b1f7]/15 border-[#38b1f7] text-white"
@@ -3299,20 +3291,20 @@ export default function CustomerDashboard() {
                                                   : "bg-white border-slate-200 hover:bg-slate-55 text-slate-700"
                                             }`}
                                           >
-                                            <div className="flex items-center gap-2 min-w-0">
-                                              <Server className={`w-3.5 h-3.5 transition-colors ${isSelected ? 'text-[#38b1f7]' : 'text-slate-400 group-hover:text-slate-300'}`} />
-                                              <span className="text-xs truncate">{service.serviceName}</span>
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                              <Server className={`w-4 h-4 transition-colors ${isSelected ? 'text-[#38b1f7]' : 'text-slate-400 group-hover:text-slate-300'}`} />
+                                              <span className="text-sm truncate">{service.serviceName}</span>
                                             </div>
-                                            <div className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all shrink-0 ${
+                                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${
                                               isSelected ? 'border-[#38b1f7] bg-[#38b1f7]/10' : 'border-slate-400'
                                             }`}>
-                                              {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-[#38b1f7]" />}
+                                              {isSelected && <div className="w-2 h-2 rounded-full bg-[#38b1f7]" />}
                                             </div>
                                           </div>
                                         );
                                       })
                                     ) : (
-                                      <p className="text-[10px] italic text-slate-400 col-span-2">No active services under this plan.</p>
+                                      <p className="text-xs italic text-slate-400 col-span-2">No active services under this plan.</p>
                                     )}
                                   </div>
                                 </div>
@@ -3320,11 +3312,11 @@ export default function CustomerDashboard() {
                             );
                           })
                         ) : (
-                          <div className={`p-6 text-center rounded-xl border ${isDark ? 'bg-slate-900/40 border-white/[0.04]' : 'bg-slate-50 border-slate-200'}`}>
-                            <p className={`text-xs font-semibold mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                          <div className={`p-8 text-center rounded-xl border ${isDark ? 'bg-slate-900/40 border-white/[0.04]' : 'bg-slate-50 border-slate-200'}`}>
+                            <p className={`text-sm font-semibold mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                               No active subscriptions found for this OCS domain.
                             </p>
-                            <p className={`text-[11px] mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                            <p className={`text-xs mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                               You can proceed to ticket creation directly with General Support.
                             </p>
                           </div>
@@ -3337,27 +3329,27 @@ export default function CustomerDashboard() {
                             setSelectedServiceId("");
                             setSelectedServiceName("General Support");
                           }}
-                          className={`p-4 rounded-xl border cursor-pointer text-left transition-all flex items-center justify-between ${
+                          className={`p-5 rounded-xl border cursor-pointer text-left transition-all flex items-center justify-between ${
                             selectedServiceId === "" && selectedSubscriptionId === ""
                               ? isDark
                                 ? "bg-sky-955/40 border-[#38b1f7]/60 shadow-[0_0_12px_rgba(56,177,247,0.1)]"
-                                : "bg-sky-50 border-[#38b1f7] shadow-sm"
+                                  : "bg-sky-50 border-[#38b1f7] shadow-sm"
                               : isDark
                                 ? "bg-slate-900/40 border-white/[0.04] hover:bg-slate-800/50 hover:border-white/[0.08]"
                                 : "bg-white border-slate-200 hover:bg-slate-55 hover:border-slate-350"
                           }`}
                         >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                          <div className="flex items-center gap-3.5">
+                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
                               selectedServiceId === "" && selectedSubscriptionId === "" ? "bg-[#38b1f7]/20 text-[#38b1f7]" : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 dark:text-slate-500"
                             }`}>
                               <HelpCircle className="w-4 h-4" />
                             </div>
                             <div>
-                              <p className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              <p className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                 General Support / Other Issues
                               </p>
-                              <p className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                              <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                                 Choose this if your issue is not related to a specific active subscription package
                               </p>
                             </div>
@@ -3372,17 +3364,17 @@ export default function CustomerDashboard() {
                     </div>
                   </div>
 
-                  <div className={`px-6 py-4 border-t flex items-center justify-between -mx-6 -mb-6 ${
+                  <div className={`px-8 py-5 border-t flex items-center justify-between -mx-8 -mb-8 ${
                     isDark ? 'border-[#1E293B] bg-slate-900/20' : 'border-slate-100 bg-slate-50/50'
                   }`}>
                     <button
                       type="button"
                       onClick={() => setWizardStep("select-domain")}
-                      className={`flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${
+                      className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors ${
                         isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <ChevronLeft className="w-4 h-4" />
                       Back
                     </button>
                     <button
@@ -3394,10 +3386,10 @@ export default function CustomerDashboard() {
                         searchModalKb(q);
                         setWizardStep("self-help");
                       }}
-                      className="btn-cyber h-9 px-5 text-xs flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none"
+                      className="btn-cyber h-11 px-6 text-sm flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none"
                     >
                       <span>Next: Suggested Solutions</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -3407,30 +3399,30 @@ export default function CustomerDashboard() {
             {/* ── STEP 1: INTAKE FORM ─────────────────────────────────────────── */}
             {wizardStep === "intake" && (
               <form onSubmit={handleIntakeNext} className="overflow-y-auto max-h-[75vh]">
-                <div className="p-6 space-y-5">
+                <div className="p-8 space-y-6">
 
                   {/* Credit Balance Banner */}
                   {credits && (
-                    <div className={`p-4 rounded-xl border flex items-center gap-4 ${
+                    <div className={`p-5 rounded-xl border flex items-center gap-5 ${
                       isDark
                         ? 'bg-gradient-to-r from-[#38b1f7]/8 to-emerald-500/5 border-[#38b1f7]/15'
                         : 'bg-gradient-to-r from-sky-50 to-emerald-50/60 border-sky-200/70'
                     }`}>
-                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                         isDark ? 'bg-[#38b1f7]/15' : 'bg-[#38b1f7]/10'
                       }`}>
-                        <CreditCard className="w-4 h-4 text-[#38b1f7]" />
+                        <CreditCard className="w-5 h-5 text-[#38b1f7]" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                          <span className={`text-xs font-bold uppercase tracking-wider ${
                             isDark ? 'text-slate-400' : 'text-slate-500'
                           }`}>Support Credit Balance</span>
-                          <span className={`text-[11px] font-mono font-bold ${
+                          <span className={`text-xs font-mono font-bold ${
                             credits.remainingHours > 0 ? 'text-emerald-500' : 'text-red-400'
                           }`}>{credits.remainingHours} hrs remaining</span>
                         </div>
-                        <div className={`w-full h-1.5 rounded-full overflow-hidden ${
+                        <div className={`w-full h-2 rounded-full overflow-hidden ${
                           isDark ? 'bg-slate-800' : 'bg-slate-200'
                         }`}>
                           <div
@@ -3444,12 +3436,12 @@ export default function CustomerDashboard() {
                             style={{ width: `${credits.allocatedHours > 0 ? Math.min(100, (credits.remainingHours / credits.allocatedHours) * 100) : 0}%` }}
                           />
                         </div>
-                        <div className="flex justify-between mt-1">
-                          <span className={`text-[9px] ${
+                        <div className="flex justify-between mt-1.5">
+                          <span className={`text-xs ${
                             isDark ? 'text-slate-500' : 'text-slate-400'
                           }`}>{credits.usedHours} hrs used</span>
-                          <span className={`text-[9px] ${
-                            isDark ? 'text-slate-500' : 'text-slate-400'
+                          <span className={`text-xs ${
+                            isDark ? 'text-slate-550' : 'text-slate-400'
                           }`}>{credits.allocatedHours} hrs allocated</span>
                         </div>
                       </div>
@@ -3458,38 +3450,38 @@ export default function CustomerDashboard() {
 
                   {/* Error message */}
                   {createError && (
-                    <div className={`p-3 rounded-lg text-xs font-medium border flex items-center gap-2 ${
+                    <div className={`p-3.5 rounded-lg text-sm font-medium border flex items-center gap-2.5 ${
                       isDark 
                         ? 'bg-red-950/40 border-red-500/20 text-red-400' 
                         : 'bg-red-50 border-red-200 text-red-700'
                     }`}>
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
                       {createError}
                     </div>
                   )}
 
                   {/* Selected Domain and Service Summary */}
-                  <div className={`p-4 rounded-xl border flex flex-col sm:flex-row gap-4 justify-between ${
+                  <div className={`p-5 rounded-xl border flex flex-col sm:flex-row gap-5 justify-between ${
                     isDark ? 'bg-slate-900/45 border-white/[0.06] shadow-sm' : 'bg-slate-50/50 border-slate-200/80'
                   }`}>
                     <div className="flex-1 min-w-0">
-                      <span className={`text-[9px] font-bold uppercase tracking-wider ${
+                      <span className={`text-xs font-bold uppercase tracking-wider ${
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}>Selected Domain</span>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <Globe className="w-3.5 h-3.5 text-[#38b1f7]" />
-                        <p className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <Globe className="w-4 h-4 text-[#38b1f7]" />
+                        <p className={`text-sm font-semibold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                           {createForm.affectedDomain || "None"}
                         </p>
                       </div>
                     </div>
-                    <div className="flex-1 min-w-0 border-t sm:border-t-0 sm:border-l pt-3 sm:pt-0 sm:pl-4 border-slate-250 dark:border-white/[0.06]">
-                      <span className={`text-[9px] font-bold uppercase tracking-wider ${
+                    <div className="flex-1 min-w-0 border-t sm:border-t-0 sm:border-l pt-3.5 sm:pt-0 sm:pl-5 border-slate-250 dark:border-white/[0.06]">
+                      <span className={`text-xs font-bold uppercase tracking-wider ${
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}>Selected Service</span>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <Server className="w-3.5 h-3.5 text-emerald-400" />
-                        <p className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <Server className="w-4 h-4 text-emerald-400" />
+                        <p className={`text-sm font-semibold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                           {selectedServiceName || "General Support"}
                         </p>
                       </div>
@@ -3497,15 +3489,15 @@ export default function CustomerDashboard() {
                   </div>
 
                   {/* Title */}
-                  <div className="space-y-1.5">
-                    <label className={`text-[10px] font-bold uppercase tracking-wider ${
+                  <div className="space-y-2">
+                    <label className={`text-xs font-semibold uppercase tracking-wider ${
                       isDark ? 'text-slate-400' : 'text-slate-500'
                     }`}>Ticket Title <span className="text-red-400">*</span></label>
                     <input
                       type="text"
                       required
                       placeholder="Brief summary of the issue"
-                      className={`text-sm h-[42px] rounded-xl outline-none transition-all duration-200 px-4 w-full border ${
+                      className={`text-sm h-12 rounded-xl outline-none transition-all duration-200 px-4.5 w-full border ${
                         fieldErrors['title']
                           ? isDark
                             ? 'bg-slate-950/60 border-red-500/60 focus:border-red-400 focus:shadow-[0_0_0_3px_rgba(239,68,68,0.15)] text-[#F8FAFC] placeholder:text-slate-600'
@@ -3522,43 +3514,43 @@ export default function CustomerDashboard() {
                       disabled={submittingCreate || loadingSuggestions}
                     />
                     {fieldErrors['title'] && (
-                      <p className="text-[11px] text-red-400 flex items-center gap-1 mt-0.5">
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                      <p className="text-xs text-red-400 flex items-center gap-1 mt-1">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         {fieldErrors['title']}
                       </p>
                     )}
                   </div>
 
                   {/* Affected Domain + Service Category (From DB) — side by side */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className={`text-xs font-semibold uppercase tracking-wider ${
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}>
-                        <Globe className="w-3 h-3 inline-block mr-1 opacity-60" />
+                        <Globe className="w-3.5 h-3.5 inline-block mr-1 opacity-60" />
                         Affected Domain
                       </label>
                       <input
                         type="text"
                         disabled
                         placeholder="e.g. mycompany.com"
-                        className={`text-sm h-[42px] rounded-xl outline-none px-4 w-full border ${
+                        className={`text-sm h-12 rounded-xl outline-none px-4.5 w-full border ${
                           isDark
-                            ? "bg-slate-950/20 border-white/[0.04] text-slate-500 cursor-not-allowed"
+                            ? "bg-slate-955/20 border-white/[0.04] text-slate-500 cursor-not-allowed"
                             : "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed"
                         }`}
                         value={createForm.affectedDomain}
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${
+                    <div className="space-y-2">
+                      <label className={`text-xs font-semibold uppercase tracking-wider ${
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}>Service Category <span className="text-red-400">*</span></label>
                       <div className="relative">
                         <select
                           value={createForm.categoryId}
                           onChange={(e) => setCreateForm(prev => ({ ...prev, categoryId: e.target.value }))}
-                          className={`text-sm h-[42px] rounded-xl outline-none transition-all duration-200 px-3.5 w-full border appearance-none pr-9 ${
+                          className={`text-sm h-12 rounded-xl outline-none transition-all duration-200 px-4.5 w-full border appearance-none pr-10 ${
                             isDark
                               ? "bg-[#0a0f1e] border-white/[0.06] focus:border-[#38b1f7] text-[#F8FAFC]"
                               : "bg-white border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] text-slate-900"
@@ -3575,15 +3567,15 @@ export default function CustomerDashboard() {
                             ))
                           )}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>
 
                   {/* Priority Selection Dropdown (Matching screenshot UI) */}
-                  <div className="relative mt-3 mb-1" id="priority-dropdown-container">
+                  <div className="relative mt-4 mb-2" id="priority-dropdown-container">
                     {/* Floating Label sitting on upper border */}
-                    <span className={`absolute left-3 -top-2.5 px-1.5 text-[11px] font-medium transition-all z-10 ${
+                    <span className={`absolute left-3.5 -top-2 px-1.5 text-xs font-semibold transition-all z-10 ${
                       isDark
                         ? 'bg-[#0f172a] text-[#38b1f7]'
                         : 'bg-white text-sky-600'
@@ -3595,7 +3587,7 @@ export default function CustomerDashboard() {
                     <button
                       type="button"
                       onClick={() => setIsPriorityOpen(!isPriorityOpen)}
-                      className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border text-left outline-none transition-all duration-200 min-h-[50px] ${
+                      className={`w-full flex items-center justify-between px-4.5 py-3.5 rounded-xl border text-left outline-none transition-all duration-200 min-h-[52px] ${
                         isPriorityOpen
                           ? 'border-[#38b1f7] ring-1 ring-[#38b1f7]'
                           : isDark
@@ -3612,7 +3604,7 @@ export default function CustomerDashboard() {
                         ];
                         const selectedOpt = priorityOptions.find(o => o.val === createForm.priority) || priorityOptions[3];
                         return (
-                          <span className={`text-sm font-medium ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
+                          <span className={`text-sm font-semibold ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
                             {selectedOpt.codeLabel}
                           </span>
                         );
@@ -3622,12 +3614,12 @@ export default function CustomerDashboard() {
 
                     {/* Priority Dropdown Options Menu */}
                     {isPriorityOpen && (
-                      <div className={`absolute left-0 right-0 mt-1 rounded-xl border shadow-xl z-50 overflow-hidden ${
+                      <div className={`absolute left-0 right-0 mt-1.5 rounded-xl border shadow-xl z-50 overflow-hidden ${
                         isDark
                           ? 'bg-[#0b1329] border-slate-700/80 text-slate-100'
                           : 'bg-white border-slate-200 text-slate-800'
                       }`}>
-                        <div className="py-1">
+                        <div className="py-1.5">
                           {[
                             { val: "URGENT", codeLabel: "P1 - Critical impact", subLabel: "Service unusable in production" },
                             { val: "HIGH", codeLabel: "P2 - High impact", subLabel: "Service use severely impaired" },
@@ -3643,19 +3635,19 @@ export default function CustomerDashboard() {
                                   setCreateForm(prev => ({ ...prev, priority: opt.val as any }));
                                   setIsPriorityOpen(false);
                                 }}
-                                className={`w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors ${
+                                className={`w-full flex items-center justify-between px-4.5 py-3 text-left transition-colors ${
                                   isSelected
                                     ? isDark
                                       ? 'bg-slate-800/90 text-white'
                                       : 'bg-slate-200/80 text-slate-900'
                                     : isDark
                                       ? 'hover:bg-slate-800/50 text-slate-200'
-                                      : 'hover:bg-slate-50 text-slate-800'
+                                      : 'hover:bg-slate-55 text-slate-800'
                                 }`}
                               >
                                 <div>
-                                  <p className="text-xs font-bold leading-tight">{opt.codeLabel}</p>
-                                  <p className={`text-[11px] mt-0.5 leading-tight ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                  <p className="text-sm font-bold leading-tight">{opt.codeLabel}</p>
+                                  <p className={`text-xs mt-0.5 leading-tight ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                     {opt.subLabel}
                                   </p>
                                 </div>
@@ -3671,12 +3663,12 @@ export default function CustomerDashboard() {
                   </div>
 
                   {/* Description */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${
-                        isDark ? 'text-slate-400' : 'text-slate-500'
+                      <label className={`text-xs font-semibold uppercase tracking-wider ${
+                        isDark ? 'text-slate-400' : 'text-slate-550'
                       }`}>Problem Description <span className="text-red-400">*</span></label>
-                      <span className={`text-[10px] font-mono ${
+                      <span className={`text-xs font-mono ${
                         createForm.description.trim().length < 10
                           ? createForm.description.length > 0
                             ? 'text-amber-400'
@@ -3689,8 +3681,8 @@ export default function CustomerDashboard() {
                     <textarea
                       required
                       placeholder="Describe the issue in detail — what happened, when it started, steps to reproduce..."
-                      rows={4}
-                      className={`w-full p-3.5 text-sm rounded-xl outline-none transition-all duration-200 resize-none border ${
+                      rows={6}
+                      className={`w-full p-4 text-sm rounded-xl outline-none transition-all duration-200 resize-none border ${
                         fieldErrors['description']
                           ? isDark
                             ? 'bg-slate-950/60 border-red-500/60 focus:border-red-400 focus:shadow-[0_0_0_3px_rgba(239,68,68,0.15)] text-[#F8FAFC] placeholder:text-slate-600'
@@ -3707,23 +3699,23 @@ export default function CustomerDashboard() {
                       disabled={submittingCreate || loadingSuggestions}
                     />
                     {fieldErrors['description'] && (
-                      <p className="text-[11px] text-red-400 flex items-center gap-1 mt-0.5">
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                      <p className="text-xs text-red-400 flex items-center gap-1 mt-1">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         {fieldErrors['description']}
                       </p>
                     )}
                   </div>
 
                   {/* Drag-and-Drop Attachments & Screenshot Previews */}
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${
-                        isDark ? 'text-slate-400' : 'text-slate-500'
+                      <label className={`text-xs font-semibold uppercase tracking-wider ${
+                        isDark ? 'text-slate-400' : 'text-slate-550'
                       }`}>
                         Attachments & Screenshots <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>(Optional)</span>
                       </label>
                       {selectedFiles.length > 0 && (
-                        <span className="text-[10px] font-semibold text-[#38b1f7]">
+                        <span className="text-xs font-semibold text-[#38b1f7]">
                           {selectedFiles.length} file{selectedFiles.length > 1 ? 's' : ''} attached
                         </span>
                       )}
@@ -3734,7 +3726,7 @@ export default function CustomerDashboard() {
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDrop}
-                      className={`relative rounded-xl border-2 border-dashed p-4 transition-all text-center ${
+                      className={`relative rounded-xl border-2 border-dashed p-6 transition-all text-center ${
                         isDragging
                           ? 'border-[#38b1f7] bg-[#38b1f7]/10 shadow-[0_0_15px_rgba(56,177,247,0.15)] scale-[1.01]'
                           : isDark
@@ -3751,17 +3743,17 @@ export default function CustomerDashboard() {
                         onChange={(e) => handleAddFiles(e.target.files)}
                       />
 
-                      <label htmlFor="ticket-file-input" className="cursor-pointer flex flex-col items-center justify-center gap-1.5 py-1">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
+                      <label htmlFor="ticket-file-input" className="cursor-pointer flex flex-col items-center justify-center gap-2 py-1.5">
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
                           isDragging ? 'bg-[#38b1f7] text-white' : isDark ? 'bg-slate-800 text-[#38b1f7]' : 'bg-sky-100 text-[#0c7fc0]'
                         }`}>
-                          <UploadCloud className="w-5 h-5" />
+                          <UploadCloud className="w-6 h-6" />
                         </div>
                         <div>
-                          <p className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                          <p className={`text-sm font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                             {isDragging ? "Drop your files here" : "Click or drag & drop screenshots / files"}
                           </p>
-                          <p className={`text-[10px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             Supports PNG, JPG, WEBP, PDF, ZIP — attach multiple screenshots (up to 20 MB each)
                           </p>
                         </div>
@@ -3771,7 +3763,7 @@ export default function CustomerDashboard() {
                     {/* Attached Files List & Previews */}
                     {selectedFiles.length > 0 && (
                       <div className="space-y-2 pt-1">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[200px] overflow-y-auto pr-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[220px] overflow-y-auto pr-1">
                           {selectedFiles.map((file, idx) => {
                             const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
                             const previewUrl = isImage ? URL.createObjectURL(file) : null;
@@ -3779,63 +3771,63 @@ export default function CustomerDashboard() {
                             return (
                               <div
                                 key={`${file.name}-${file.size}-${idx}`}
-                                className={`p-2 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-all ${
                                   isDark ? 'bg-slate-900/60 border-white/[0.06]' : 'bg-white border-slate-200 shadow-sm'
                                 }`}
                               >
-                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div className="flex items-center gap-3 min-w-0 flex-1">
                                   {isImage && previewUrl ? (
                                     <div
                                       onClick={() => setPreviewImageModal({ url: previewUrl, name: file.name })}
-                                      className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/10 group cursor-pointer"
+                                      className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border border-white/10 group cursor-pointer"
                                       title="Click to preview screenshot"
                                     >
                                       <img src={previewUrl} alt={file.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
                                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                                        <Eye className="w-3.5 h-3.5 text-white" />
+                                        <Eye className="w-4 h-4 text-white" />
                                       </div>
                                     </div>
                                   ) : (
-                                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border ${
+                                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center shrink-0 border ${
                                       isDark ? 'bg-slate-800/80 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500'
                                     }`}>
-                                      <FileText className="w-4 h-4" />
+                                      <FileText className="w-5 h-5" />
                                     </div>
                                   )}
 
                                   <div className="min-w-0 flex-1">
-                                    <p className={`text-xs font-semibold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`} title={file.name}>
+                                    <p className={`text-sm font-semibold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`} title={file.name}>
                                       {file.name}
                                     </p>
-                                    <p className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                       {(file.size / 1024).toFixed(1)} KB {isImage ? "• Screenshot" : ""}
                                     </p>
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   {isImage && previewUrl && (
                                     <button
                                       type="button"
                                       onClick={() => setPreviewImageModal({ url: previewUrl, name: file.name })}
-                                      className={`p-1.5 rounded-lg transition-colors ${
+                                      className={`p-2 rounded-lg transition-colors ${
                                         isDark ? 'hover:bg-slate-800 text-slate-400 hover:text-sky-400' : 'hover:bg-slate-100 text-slate-500 hover:text-sky-600'
                                       }`}
                                       title="Preview screenshot"
                                     >
-                                      <Eye className="w-3.5 h-3.5" />
+                                      <Eye className="w-4 h-4" />
                                     </button>
                                   )}
                                   <button
                                     type="button"
                                     disabled={submittingCreate}
                                     onClick={() => handleRemoveFile(idx)}
-                                    className={`p-1.5 rounded-lg transition-colors ${
+                                    className={`p-2 rounded-lg transition-colors ${
                                       isDark ? 'hover:bg-red-950/40 text-red-400' : 'hover:bg-red-50 text-red-600'
                                     }`}
                                     title="Remove file"
                                   >
-                                    <X className="w-3.5 h-3.5" />
+                                    <X className="w-4 h-4" />
                                   </button>
                                 </div>
                               </div>
@@ -3848,7 +3840,7 @@ export default function CustomerDashboard() {
                 </div>
 
                 {/* Footer CTA */}
-                <div className={`px-6 py-4 border-t flex items-center justify-between ${
+                <div className={`px-8 py-5 border-t flex items-center justify-between ${
                   isDark ? 'border-[#1E293B] bg-slate-900/20' : 'border-slate-100 bg-slate-50/50'
                 }`}>
                    <button
@@ -3856,23 +3848,23 @@ export default function CustomerDashboard() {
                     onClick={() => {
                       setWizardStep("self-help");
                     }}
-                    className={`flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${
+                    className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors ${
                       isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                     }`}
                     disabled={loadingSuggestions}
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <ChevronLeft className="w-4 h-4" />
                     <span>Back</span>
                   </button>
                   <button
                     type="submit"
-                    className="btn-cyber h-10 px-5 text-sm flex items-center gap-2"
+                    className="btn-cyber h-11 px-6 text-sm flex items-center gap-2"
                     disabled={loadingSuggestions}
                   >
                     {loadingSuggestions ? (
-                      <><RefreshCw className="w-3.5 h-3.5 animate-spin" /><span>Checking KB...</span></>
+                      <><RefreshCw className="w-4 h-4 animate-spin" /><span>Checking KB...</span></>
                     ) : (
-                      <><span>Continue</span><ArrowRight className="w-3.5 h-3.5" /></>
+                      <><span>Continue</span><ArrowRight className="w-4 h-4" /></>
                     )}
                   </button>
                 </div>
@@ -3884,26 +3876,26 @@ export default function CustomerDashboard() {
               <div className="overflow-y-auto max-h-[75vh]">
                 {modalSelectedArticle ? (
                   /* Article Reader View inside Modal */
-                  <div className="p-6 space-y-4">
+                  <div className="p-8 space-y-5">
                     <button
                       type="button"
                       onClick={() => setModalSelectedArticle(null)}
-                      className={`flex items-center space-x-1.5 px-3 py-1.5 border rounded-lg text-xs font-semibold transition-all ${
+                      className={`flex items-center space-x-1.5 px-4 py-2.5 border rounded-lg text-sm font-semibold transition-all ${
                         isDark 
                           ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/50' 
                           : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                       }`}
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <ChevronLeft className="w-4 h-4" />
                       <span>Back to Search</span>
                     </button>
                     
-                    <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       {modalSelectedArticle.title}
                     </h3>
                     
                     <div 
-                      className={`prose prose-sm dark:prose-invert max-w-none pt-4 border-t whitespace-pre-wrap leading-relaxed text-xs ${
+                      className={`prose dark:prose-invert max-w-none pt-4 border-t whitespace-pre-wrap leading-relaxed text-sm ${
                         isDark ? 'text-slate-200 border-white/[0.05]' : 'text-slate-700 border-slate-100'
                       }`}
                       dangerouslySetInnerHTML={{ __html: modalSelectedArticle.content }}
@@ -3912,7 +3904,7 @@ export default function CustomerDashboard() {
                     <div className={`mt-6 pt-4 border-t flex flex-col items-center justify-between gap-4 ${
                       isDark ? 'border-white/[0.05]' : 'border-slate-150'
                     }`}>
-                      <p className={`text-xs text-center font-semibold ${isDark ? 'text-slate-400' : 'text-slate-650'}`}>
+                      <p className={`text-sm text-center font-semibold ${isDark ? 'text-slate-400' : 'text-slate-650'}`}>
                         Did this self-help guide resolve your support issue?
                       </p>
                       <div className="flex flex-col sm:flex-row gap-3 w-full">
@@ -3925,7 +3917,7 @@ export default function CustomerDashboard() {
                             setModalKbSearch("");
                             toast.success("Awesome! We are glad this article solved your issue.");
                           }}
-                          className="flex-1 px-4 py-2.5 text-xs font-semibold rounded-xl border border-emerald-500/20 text-emerald-450 bg-emerald-950/20 hover:bg-emerald-950/40 text-center animate-pulse"
+                          className="flex-1 px-4 py-3 text-sm font-semibold rounded-xl border border-emerald-500/20 text-emerald-450 bg-emerald-950/20 hover:bg-emerald-950/40 text-center animate-pulse"
                         >
                           ✅ Yes, this resolved my issue
                         </button>
@@ -3940,7 +3932,7 @@ export default function CustomerDashboard() {
                               description: "I reviewed the self-help guide \"" + modalSelectedArticle.title + "\" but still need support because: ",
                             }));
                           }}
-                          className="flex-1 btn-cyber h-9 text-xs flex items-center justify-center text-center shadow-none"
+                          className="flex-1 btn-cyber h-11 text-sm flex items-center justify-center text-center shadow-none"
                         >
                           ❌ No, I need to raise a ticket
                         </button>
@@ -3949,10 +3941,10 @@ export default function CustomerDashboard() {
                   </div>
                 ) : (
                   /* KB Search/List View inside Modal */
-                  <div className="p-6 space-y-4">
+                  <div className="p-8 space-y-5">
                     {/* Search bar input */}
                     <div className="relative mb-2">
-                      <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                      <Search className="absolute left-4 top-4 w-4 h-4 text-slate-400" />
                       <input
                         type="text"
                         value={modalKbSearch}
@@ -3961,23 +3953,23 @@ export default function CustomerDashboard() {
                           searchModalKb(e.target.value);
                         }}
                         placeholder="Search for password, Outlook, billing, domain, etc..."
-                        className={`w-full pl-10 pr-4 py-2.5 text-xs h-[42px] rounded-xl outline-none focus:ring-1 transition-all ${
+                        className={`w-full pl-11 pr-5 py-3 text-sm h-12 rounded-xl outline-none focus:ring-1 transition-all ${
                           isDark
-                            ? "bg-slate-950/60 border border-white/5 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-[#F8FAFC]"
+                            ? "bg-slate-955/60 border border-white/5 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-[#F8FAFC]"
                             : "bg-white border border-slate-200 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-slate-900"
                         }`}
                       />
                     </div>
 
                     {/* Quick shortcuts row */}
-                    <div className="flex flex-wrap items-center gap-1.5 pb-2">
-                      <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-450'} mr-1`}>
+                    <div className="flex flex-wrap items-center gap-2 pb-2">
+                      <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-450'} mr-1`}>
                         Shortcuts:
                       </span>
                       <button
                         type="button"
                         onClick={() => { setModalKbSearch("password"); searchModalKb("password"); }}
-                        className={`px-2.5 py-1 text-[10px] rounded-full border transition-all ${
+                        className={`px-3.5 py-1.5 text-xs rounded-full border transition-all ${
                           isDark ? 'bg-slate-800/40 border-slate-700 text-slate-300 hover:bg-slate-850' : 'bg-slate-55 border-slate-200 text-slate-655 hover:bg-slate-100'
                         }`}
                       >
@@ -3986,7 +3978,7 @@ export default function CustomerDashboard() {
                       <button
                         type="button"
                         onClick={() => { setModalKbSearch("outlook"); searchModalKb("outlook"); }}
-                        className={`px-2.5 py-1 text-[10px] rounded-full border transition-all ${
+                        className={`px-3.5 py-1.5 text-xs rounded-full border transition-all ${
                           isDark ? 'bg-slate-800/40 border-slate-700 text-slate-300 hover:bg-slate-850' : 'bg-slate-55 border-slate-200 text-slate-655 hover:bg-slate-100'
                         }`}
                       >
@@ -3995,13 +3987,13 @@ export default function CustomerDashboard() {
                     </div>
 
                     {/* Results list */}
-                    <div className="space-y-2.5 max-h-[40vh] overflow-y-auto pr-1">
+                    <div className="space-y-3 max-h-[40vh] overflow-y-auto pr-1">
                       {loadingModalKb ? (
                         <div className="p-8 flex items-center justify-center">
                           <Loader size="sm" theme={theme} label="Searching knowledge base..." />
                         </div>
                       ) : modalKbArticles.length === 0 ? (
-                        <div className={`p-8 text-center text-xs ${isDark ? 'text-slate-550' : 'text-slate-450'} border border-dashed rounded-xl dark:border-white/[0.03] border-slate-100`}>
+                        <div className={`p-10 text-center text-sm ${isDark ? 'text-slate-550' : 'text-slate-450'} border border-dashed rounded-xl dark:border-white/[0.03] border-slate-100`}>
                           No articles found for &quot;{modalKbSearch}&quot;. Search custom keywords or click shortcuts above.
                         </div>
                       ) : (
@@ -4009,22 +4001,22 @@ export default function CustomerDashboard() {
                           <div
                             key={art.id}
                             onClick={() => setModalSelectedArticle(art)}
-                            className={`p-4 rounded-xl border cursor-pointer text-left transition-all group ${
+                            className={`p-5 rounded-xl border cursor-pointer text-left transition-all group ${
                               isDark
                                 ? 'bg-slate-900/50 border-white/[0.05] hover:border-[#38b1f7]/25 hover:bg-slate-900'
                                 : 'bg-white border-slate-200 hover:border-[#38b1f7]/30 hover:shadow-sm'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-4">
-                              <div className="min-w-0">
-                                <h4 className={`text-xs font-bold mb-1 transition-colors truncate ${
+                              <div className="min-w-0 flex-1">
+                                <h4 className={`text-sm font-bold mb-1 transition-colors truncate ${
                                   isDark ? 'text-slate-100 group-hover:text-[#38b1f7]' : 'text-slate-850 group-hover:text-[#0d7fc0]'
                                 }`}>{art.title}</h4>
-                                <p className={`text-[10px] line-clamp-2 leading-relaxed ${
+                                <p className={`text-xs line-clamp-2 leading-relaxed ${
                                   isDark ? 'text-slate-400' : 'text-slate-550'
                                 }`}>{art.content.replace(/<[^>]*>/g, '').substring(0, 140)}...</p>
                               </div>
-                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform mt-0.5 shrink-0" />
+                              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform mt-0.5 shrink-0" />
                             </div>
                           </div>
                         ))
@@ -4032,7 +4024,7 @@ export default function CustomerDashboard() {
                     </div>
 
                     {/* Footer Nav inside Search view */}
-                    <div className={`px-6 py-4 -mx-6 -mb-6 border-t flex items-center justify-between ${
+                    <div className={`px-8 py-5 -mx-8 -mb-8 border-t flex items-center justify-between ${
                       isDark ? 'border-[#1E293B] bg-slate-900/20' : 'border-slate-100 bg-slate-50/50'
                     }`}>
                       <button
@@ -4042,11 +4034,11 @@ export default function CustomerDashboard() {
                           setModalKbSearch("");
                           setModalKbArticles([]);
                         }}
-                        className={`flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${
+                        className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors ${
                           isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <ChevronLeft className="w-4 h-4" />
                         Back
                       </button>
                       <button
@@ -4054,10 +4046,10 @@ export default function CustomerDashboard() {
                         onClick={() => {
                           setWizardStep("intake");
                         }}
-                        className="btn-cyber h-10 px-5 text-xs flex items-center gap-2"
+                        className="btn-cyber h-11 px-6 text-sm flex items-center gap-2"
                       >
                         <span>Still need help — raise ticket</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -4103,53 +4095,53 @@ export default function CustomerDashboard() {
 
               return (
                 <div className="overflow-y-auto max-h-[75vh]">
-                  <div className="p-6 space-y-4">
+                  <div className="p-8 space-y-6">
 
                     {/* Ticket summary recap */}
-                    <div className={`p-4 rounded-xl border space-y-3.5 ${
+                    <div className={`p-5 rounded-xl border space-y-4 ${
                       isDark ? 'bg-slate-900/40 border-white/[0.05]' : 'bg-slate-50 border-slate-200'
                     }`}>
                       <div className="flex items-center justify-between">
-                        <h4 className={`text-[10px] font-bold uppercase tracking-wider ${
+                        <h4 className={`text-xs font-semibold uppercase tracking-wider ${
                           isDark ? 'text-slate-400' : 'text-slate-500'
                         }`}>Ticket Summary & Double Check</h4>
-                        <span className="text-[10px] font-semibold text-[#38b1f7]">Step 3 of 3</span>
+                        <span className="text-xs font-semibold text-[#38b1f7]">Step 3 of 3</span>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-4.5">
                         {/* Title & Metadata */}
-                        <div className="flex items-start gap-2.5">
-                          <FileText className={`w-4 h-4 mt-0.5 shrink-0 ${
+                        <div className="flex items-start gap-3">
+                          <FileText className={`w-5 h-5 mt-0.5 shrink-0 ${
                             isDark ? 'text-sky-400' : 'text-sky-600'
                           }`} />
                           <div className="min-w-0 flex-1">
-                            <p className={`text-[10px] uppercase font-bold tracking-wider ${
+                            <p className={`text-xs uppercase font-semibold tracking-wider ${
                               isDark ? 'text-slate-500' : 'text-slate-400'
                             }`}>Ticket Title</p>
-                            <p className={`text-sm font-bold truncate ${
+                            <p className={`text-base font-bold truncate ${
                               isDark ? 'text-white' : 'text-slate-900'
                             }`}>{createForm.title}</p>
                           </div>
                         </div>
 
                         {createForm.affectedDomain && (
-                          <div className="flex items-start gap-2.5">
-                            <Globe className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          <div className="flex items-start gap-3">
+                            <Globe className={`w-5 h-5 mt-0.5 shrink-0 ${
                               isDark ? 'text-indigo-400' : 'text-indigo-600'
                             }`} />
                             <div>
-                              <p className={`text-[10px] uppercase font-bold tracking-wider ${
+                              <p className={`text-xs uppercase font-semibold tracking-wider ${
                                 isDark ? 'text-slate-500' : 'text-slate-400'
                               }`}>Affected Domain</p>
-                              <p className={`text-xs font-mono font-semibold ${
+                              <p className={`text-sm font-mono font-semibold ${
                                 isDark ? 'text-slate-200' : 'text-slate-800'
                               }`}>{createForm.affectedDomain}</p>
                             </div>
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <span className={`text-[10px] px-2.5 py-1 rounded-lg border font-bold ${
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          <span className={`text-xs px-2.5 py-1 rounded-lg border font-bold ${
                             createForm.priority === "HIGH" || createForm.priority === "URGENT"
                               ? isDark ? 'text-red-400 border-red-500/25 bg-red-950/30' : 'text-red-700 border-red-200 bg-red-50'
                               : createForm.priority === "MEDIUM"
@@ -4158,13 +4150,13 @@ export default function CustomerDashboard() {
                           }`}>
                             {createForm.priority} Priority
                           </span>
-                          <span className={`text-[10px] px-2.5 py-1 rounded-lg border font-bold ${
+                          <span className={`text-xs px-2.5 py-1 rounded-lg border font-bold ${
                             isDark ? 'text-slate-300 border-slate-700 bg-slate-800/40' : 'text-slate-700 border-slate-200 bg-slate-100'
                           }`}>
                             Category: {categories.find(c => c.id === createForm.categoryId)?.name || "General Support"}
                           </span>
                           {selectedFiles.length > 0 && (
-                            <span className={`text-[10px] px-2.5 py-1 rounded-lg border font-bold ${
+                            <span className={`text-xs px-2.5 py-1 rounded-lg border font-bold ${
                               isDark ? 'text-sky-400 border-sky-500/25 bg-sky-950/30' : 'text-sky-700 border-sky-200 bg-sky-50'
                             }`}>
                               {selectedFiles.length} Attachment{selectedFiles.length > 1 ? 's' : ''}
@@ -4173,11 +4165,11 @@ export default function CustomerDashboard() {
                         </div>
 
                         {/* Problem Description Box */}
-                        <div className="space-y-1 pt-1 border-t border-slate-100 dark:border-white/[0.04]">
-                          <p className={`text-[10px] font-bold uppercase tracking-wider ${
+                        <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-white/[0.04]">
+                          <p className={`text-xs font-semibold uppercase tracking-wider ${
                             isDark ? 'text-slate-400' : 'text-slate-500'
                           }`}>Problem Description</p>
-                          <div className={`p-3 rounded-xl border text-xs leading-relaxed whitespace-pre-wrap max-h-[140px] overflow-y-auto ${
+                          <div className={`p-4 rounded-xl border text-sm leading-relaxed whitespace-pre-wrap max-h-[180px] overflow-y-auto ${
                             isDark ? 'bg-slate-950/60 border-white/[0.04] text-slate-200' : 'bg-white border-slate-200 text-slate-800'
                           }`}>
                             {createForm.description}
@@ -4186,13 +4178,13 @@ export default function CustomerDashboard() {
 
                         {/* Attached Screenshots & Files Previews */}
                         {selectedFiles.length > 0 && (
-                          <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-white/[0.04]">
-                            <p className={`text-[10px] font-bold uppercase tracking-wider ${
+                          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-white/[0.04]">
+                            <p className={`text-xs font-semibold uppercase tracking-wider ${
                               isDark ? 'text-slate-400' : 'text-slate-500'
                             }`}>
                               Attached Screenshots & Files ({selectedFiles.length})
                             </p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[160px] overflow-y-auto pr-1">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[160px] overflow-y-auto pr-1">
                               {selectedFiles.map((file, fIdx) => {
                                 const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
                                 const pUrl = isImage ? URL.createObjectURL(file) : null;
@@ -4200,36 +4192,36 @@ export default function CustomerDashboard() {
                                   <div
                                     key={`rev-file-${fIdx}`}
                                     onClick={() => pUrl && setPreviewImageModal({ url: pUrl, name: file.name })}
-                                    className={`p-2 rounded-xl border flex items-center gap-2 transition-all ${
+                                    className={`p-3 rounded-xl border flex items-center gap-2.5 transition-all ${
                                       pUrl ? 'cursor-pointer hover:border-[#38b1f7]/40 group' : ''
                                     } ${
                                       isDark ? 'bg-slate-950/40 border-white/[0.04]' : 'bg-white border-slate-200 shadow-sm'
                                     }`}
                                   >
                                     {pUrl ? (
-                                      <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-white/10">
+                                      <div className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/10">
                                         <img src={pUrl} alt={file.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
                                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                                          <Eye className="w-3 h-3 text-white" />
+                                          <Eye className="w-4 h-4 text-white" />
                                         </div>
                                       </div>
                                     ) : (
-                                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                                         isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'
                                       }`}>
-                                        <FileText className="w-3.5 h-3.5" />
+                                        <FileText className="w-4 h-4" />
                                       </div>
                                     )}
                                     <div className="min-w-0 flex-1">
-                                      <p className={`text-[11px] font-bold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                      <p className={`text-xs font-bold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                                         {file.name}
                                       </p>
-                                      <p className={`text-[9px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                      <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-550'}`}>
                                         {(file.size / 1024).toFixed(1)} KB {isImage ? "• Screenshot" : ""}
                                       </p>
                                     </div>
                                     {pUrl && (
-                                      <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-400 shrink-0" />
+                                      <Eye className="w-4 h-4 text-slate-400 group-hover:text-sky-400 shrink-0" />
                                     )}
                                   </div>
                                 );
@@ -4241,29 +4233,29 @@ export default function CustomerDashboard() {
                     </div>
 
                     {/* Routing Destination Card */}
-                    <div className={`p-4 rounded-xl border ${routing.bg}`}>
-                      <div className="flex items-center gap-2 mb-3">
+                    <div className={`p-5 rounded-xl border ${routing.bg}`}>
+                      <div className="flex items-center gap-2 mb-3.5">
                         <RoutingIcon className={`w-4 h-4 ${routing.color}`} />
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                        <span className={`text-xs font-semibold uppercase tracking-wider ${
                           isDark ? 'text-slate-400' : 'text-slate-500'
                         }`}>Routing Destination</span>
                         {routing.escalated && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/25">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/25">
                             ESCALATED
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
+                      <div className="flex items-center gap-3.5">
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${
                           isDark ? 'bg-slate-900/60 border-white/[0.05]' : 'bg-white border-slate-200'
                         }`}>
-                          <RoutingIcon className={`w-5 h-5 ${routing.color}`} />
+                          <RoutingIcon className={`w-6 h-6 ${routing.color}`} />
                         </div>
                         <div>
-                          <p className={`text-sm font-bold ${
+                          <p className={`text-base font-bold ${
                             isDark ? 'text-white' : 'text-slate-900'
                           }`}>{routing.dept}</p>
-                          <p className={`text-xs ${
+                          <p className={`text-sm ${
                             isDark ? 'text-slate-400' : 'text-slate-500'
                           }`}>
                             {routing.escalated
@@ -4274,12 +4266,12 @@ export default function CustomerDashboard() {
                         </div>
                       </div>
                       {routing.escalated && (
-                        <div className={`mt-3 pt-3 border-t flex items-center gap-2 ${
+                        <div className={`mt-3.5 pt-3.5 border-t flex items-center gap-2 ${
                           isDark ? 'border-red-500/15' : 'border-red-200'
                         }`}>
-                          <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                          <p className={`text-[11px] ${
-                            isDark ? 'text-red-300/80' : 'text-red-600'
+                          <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                          <p className={`text-xs ${
+                            isDark ? 'text-red-300/80' : 'text-red-650'
                           }`}>
                             High/critical priority tickets are escalated to both Support Level 1 and Manager L2 simultaneously.
                           </p>
@@ -4289,65 +4281,65 @@ export default function CustomerDashboard() {
 
                     {/* Credit impact note */}
                     {credits && (
-                      <div className={`p-3 rounded-xl border flex flex-col gap-2 ${
+                      <div className={`p-4 rounded-xl border flex flex-col gap-2 ${
                         isDark ? 'bg-slate-900/40 border-white/[0.05]' : 'bg-slate-50 border-slate-200'
                       }`}>
-                        <div className="flex items-center gap-3">
-                          <CreditCard className={`w-4 h-4 shrink-0 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
-                          <p className={`text-[11px] leading-relaxed ${
+                        <div className="flex items-center gap-3.5">
+                          <CreditCard className={`w-4.5 h-4.5 shrink-0 ${isDark ? 'text-slate-500' : 'text-slate-450'}`} />
+                          <p className={`text-xs leading-relaxed ${
                             isDark ? 'text-slate-400' : 'text-slate-500'
                           }`}>
-                            You have <strong className={credits.remainingHours > 0 ? 'text-emerald-500' : 'text-red-400'}>{credits.remainingHours} credit hours</strong> remaining. Support hours are deducted when the ticket is resolved.
+                            You have <strong className={credits.remainingHours > 0 ? 'text-emerald-500' : 'text-red-405'}>{credits.remainingHours} credit hours</strong> remaining. Support hours are deducted when the ticket is resolved.
                             {credits.remainingHours === 0 && " Overage hours will be billed."}
                           </p>
                         </div>
                         {(!crmDetails?.domains || crmDetails.domains.length === 0) && (
-                          <div className={`mt-1.5 pt-1.5 border-t flex items-center gap-2 ${
+                          <div className={`mt-2 pt-2 border-t flex items-center gap-2 ${
                             isDark ? 'border-amber-500/15 text-amber-400' : 'border-amber-200 text-amber-600'
                           }`}>
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                            <span className="text-[10px] font-semibold">Min billing 1/2 hour (for domains outside of OCS)</span>
+                            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-550" />
+                            <span className="text-xs font-semibold">Min billing 1/2 hour (for domains outside of OCS)</span>
                           </div>
                         )}
                       </div>
                     )}
 
                     {createError && (
-                      <div className={`p-3 rounded-lg text-xs font-medium border flex items-center gap-2 ${
+                      <div className={`p-3.5 rounded-lg text-sm font-medium border flex items-center gap-2.5 ${
                         isDark
                           ? 'bg-red-950/40 border-red-500/20 text-red-400'
                           : 'bg-red-50 border-red-200 text-red-700'
                       }`}>
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
                         {createError}
                       </div>
                     )}
                   </div>
 
-                  <div className={`px-6 py-4 border-t flex items-center justify-between gap-3 ${
+                  <div className={`px-8 py-5 border-t flex items-center justify-between gap-3 ${
                     isDark ? 'border-[#1E293B] bg-slate-900/20' : 'border-slate-100 bg-slate-50/50'
                   }`}>
                     <button
                       type="button"
                       onClick={() => setWizardStep("intake")}
-                      className={`flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${
+                      className={`flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors ${
                         isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
                       }`}
                       disabled={submittingCreate}
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <ChevronLeft className="w-4 h-4" />
                       Back
                     </button>
                     <button
                       type="button"
                       onClick={() => executeTicketCreation()}
-                      className="btn-cyber h-10 px-6 text-sm flex items-center gap-2"
+                      className="btn-cyber h-11 px-6 text-sm flex items-center gap-2"
                       disabled={submittingCreate}
                     >
                       {submittingCreate ? (
-                        <><RefreshCw className="w-3.5 h-3.5 animate-spin" /><span>Submitting...</span></>
+                        <><RefreshCw className="w-4 h-4 animate-spin" /><span>Submitting...</span></>
                       ) : (
-                        <><Send className="w-3.5 h-3.5" /><span>Submit Ticket</span></>
+                        <><Send className="w-4 h-4" /><span>Submit Ticket</span></>
                       )}
                     </button>
                   </div>

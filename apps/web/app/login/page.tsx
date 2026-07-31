@@ -42,7 +42,6 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     const result = await login(email, password);
-    setIsSubmitting(false);
 
     if (result.success) {
       const getCookie = (name: string): string | null => {
@@ -77,6 +76,7 @@ export default function LoginPage() {
       }
     } else {
       setError(result.error || "Invalid email or password.");
+      setIsSubmitting(false);
     }
   };
 
@@ -251,10 +251,7 @@ export default function LoginPage() {
               className="btn-cyber w-full h-12 text-base font-bold shadow-lg shadow-[#005d89]/25 hover:shadow-xl hover:shadow-[#005d89]/35"
             >
               {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4.5 h-4.5 animate-spin" />
-                  <span>Signing in...</span>
-                </>
+                <Loader2 className="w-5 h-5 animate-spin mx-auto" />
               ) : (
                 <>
                   <span>Sign in to Dashboard</span>
