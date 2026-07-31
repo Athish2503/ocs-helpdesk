@@ -815,6 +815,31 @@ export async function updateTicket(
     ? (escalatedAgentId !== null ? escalatedAgentId : ticket.agentId)
     : (input.agentId !== undefined ? input.agentId : undefined);
 
+  // Calculate work timer updates based on status / agent changes
+  const oldStatus = ticket.status;
+  const newStatus = input.status !== undefined ? input.status : oldStatus;
+  const oldAgentId = ticket.agentId;
+  const newAgentId = finalAgentId !== undefined ? finalAgentId : oldAgentId;
+
+  let workTimerStartedAt: Date | null = ticket.workTimerStartedAt;
+  let accumulatedWorkTime: number = ticket.accumulatedWorkTime;
+
+  const oldIsActive = oldStatus === "IN_PROGRESS" && oldAgentId !== null;
+  const newIsActive = newStatus === "IN_PROGRESS" && newAgentId !== null;
+  const isFinishing = newStatus === "RESOLVED" || newStatus === "CLOSED";
+
+  if (oldIsActive && (!newIsActive || oldAgentId !== newAgentId || isFinishing)) {
+    if (ticket.workTimerStartedAt) {
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(ticket.workTimerStartedAt).getTime()) / 1000));
+      accumulatedWorkTime += elapsedSeconds;
+    }
+    workTimerStartedAt = null;
+  }
+
+  if (newIsActive && !isFinishing && (!oldIsActive || oldAgentId !== newAgentId)) {
+    workTimerStartedAt = new Date();
+  }
+
   const updatedTicket = await prisma.ticket.update({
     where: { id },
     data: {
@@ -823,6 +848,8 @@ export async function updateTicket(
       ...(input.teamId !== undefined ? { teamId: input.teamId } : {}),
       ...(finalAgentId !== undefined ? { agentId: finalAgentId } : {}),
       ...(resolvedAt ? { resolvedAt } : {}),
+      workTimerStartedAt,
+      accumulatedWorkTime,
       ...(ttrHours !== undefined ? { ttrHours } : {}),
       ...(isEscalating ? {
         isEscalated: true,

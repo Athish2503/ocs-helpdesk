@@ -186,7 +186,9 @@ export const TicketScalarFieldEnum = {
     escalationReason: 'escalationReason',
     slaResponseDeadline: 'slaResponseDeadline',
     slaResolutionDeadline: 'slaResolutionDeadline',
-    slaBreached: 'slaBreached'
+    slaBreached: 'slaBreached',
+    workTimerStartedAt: 'workTimerStartedAt',
+    accumulatedWorkTime: 'accumulatedWorkTime'
 };
 export const TicketMessageScalarFieldEnum = {
     id: 'id',

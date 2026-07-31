@@ -178,6 +178,10 @@ model Ticket {
   slaResolutionDeadline DateTime? @map("sla_resolution_deadline")
   slaBreached           Boolean   @default(false) @map("sla_breached")
 
+  // Work timer tracking
+  workTimerStartedAt    DateTime? @map("work_timer_started_at")
+  accumulatedWorkTime   Float     @default(0.0) @map("accumulated_work_time")
+
   @@map("tickets")
 }
 

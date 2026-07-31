@@ -76,6 +76,19 @@ export default function AdminSidebar({
     return false;
   });
 
+  const [isMobile, setIsMobile] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const handleResize = () => {
+        setIsMobile(window.innerWidth < 768);
+      };
+      handleResize();
+      window.addEventListener("resize", handleResize);
+      return () => window.removeEventListener("resize", handleResize);
+    }
+  }, []);
+
   const toggleCollapse = () => {
     const next = !isCollapsed;
     setIsCollapsed(next);
@@ -126,7 +139,7 @@ export default function AdminSidebar({
       <aside
         className={`
           admin-sidebar flex flex-col border-r shrink-0 z-50
-          fixed md:relative inset-y-0 left-0 transform md:transform-none transition-transform duration-300 ease-in-out
+          fixed md:relative inset-y-0 left-0 transform md:transform-none transition-all duration-300 ease-in-out
           ${isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
           ${isCollapsed && !isMobileOpen ? "w-[68px]" : "w-[240px]"}
           ${isDark
@@ -149,17 +162,17 @@ export default function AdminSidebar({
           </div>
 
           <button
-            onClick={onCloseMobile ? onCloseMobile : toggleCollapse}
+            onClick={isMobile ? onCloseMobile : toggleCollapse}
             className={`
               p-1.5 rounded-lg border shrink-0 transition-all duration-150
               ${isDark
                 ? "border-white/10 text-slate-500 hover:text-white hover:bg-white/[0.06]"
                 : "border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100"}
             `}
-            aria-label={onCloseMobile ? "Close sidebar" : (isCollapsed ? "Expand sidebar" : "Collapse sidebar")}
-            title={onCloseMobile ? "Close sidebar" : (isCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+            aria-label={isMobile ? "Close sidebar" : (isCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+            title={isMobile ? "Close sidebar" : (isCollapsed ? "Expand sidebar" : "Collapse sidebar")}
           >
-            {onCloseMobile ? (
+            {isMobile ? (
               <X className="w-3.5 h-3.5" />
             ) : isCollapsed ? (
               <ChevronRight className="w-3.5 h-3.5" />

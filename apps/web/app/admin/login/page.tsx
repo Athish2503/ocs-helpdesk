@@ -113,7 +113,7 @@ function AdminLoginForm() {
         {/* Logo */}
         <Link href="/" className="z-10">
           <div className="flex items-center gap-2.5">
-            <OcsLogo className="h-8 w-auto shrink-0" color="#38b1f7" />
+            <OcsLogo className="h-8 w-auto shrink-0" color="#fff" />
             <span className="text-white/40 font-light text-xl">|</span>
             <span className="font-extrabold text-xl tracking-tight font-display text-white">
               Helpdesk

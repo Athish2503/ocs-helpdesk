@@ -143,6 +143,11 @@ interface TicketData {
   creditTransactions?: CreditTransactionItem[];
   createdBySecondaryEmail?: string | null;
   attachments?: TicketAttachment[];
+  slaResponseDeadline?: string | null;
+  slaResolutionDeadline?: string | null;
+  slaBreached?: boolean;
+  workTimerStartedAt?: string | null;
+  accumulatedWorkTime?: number;
 }
 interface KBArticle {
   id: string; title: string; slug: string; content: string;
@@ -209,6 +214,49 @@ function StatusIcon({ status }: { status: string }) {
     case "RESOLVED": return <CheckCircle className={`${cls} text-green-500`} />;
     default: return <MinusCircle className={`${cls} text-slate-400`} />;
   }
+}
+
+function TicketWorkTimer({ ticket, isDark, frozenAt }: { ticket: TicketData; isDark: boolean; frozenAt?: number | null }) {
+  const [elapsed, setElapsed] = useState<string>("00:00:00");
+
+  useEffect(() => {
+    // Use server-persisted timer data as source of truth
+    const accumulated = ticket.accumulatedWorkTime ?? 0; // seconds stored in DB
+    const timerStartedAt = ticket.workTimerStartedAt
+      ? new Date(ticket.workTimerStartedAt).getTime()
+      : null;
+
+    const updateTimer = () => {
+      const nowTime = frozenAt ?? Date.now();
+      const currentSessionSeconds = timerStartedAt
+        ? Math.max(0, Math.floor((nowTime - timerStartedAt) / 1000))
+        : 0;
+      const totalSeconds = accumulated + currentSessionSeconds;
+
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      const pad = (num: number) => String(num).padStart(2, "0");
+      setElapsed(`${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
+    };
+
+    updateTimer();
+    const interval = frozenAt !== null && frozenAt !== undefined
+      ? undefined
+      : setInterval(updateTimer, 1000);
+
+    return () => { if (interval) clearInterval(interval); };
+  }, [ticket.id, ticket.workTimerStartedAt, ticket.accumulatedWorkTime, frozenAt]);
+
+  return (
+    <span className={`text-[10px] font-mono font-semibold tracking-wider px-2 py-0.5 rounded flex items-center gap-1 shrink-0 ${
+      isDark ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" : "bg-amber-50 text-amber-750 border border-amber-200"
+    }`}>
+      <Clock className="w-3 h-3 animate-pulse" />
+      <span>{elapsed}</span>
+    </span>
+  );
 }
 
 // ── Main Component ─────────────────────────────────────────────────
@@ -279,6 +327,7 @@ export default function AdminDashboard() {
   const [resolveTicketHours, setResolveTicketHours] = useState(1.0);
   const [resolveTicketNotes, setResolveTicketNotes] = useState("");
   const [pendingStatusChange, setPendingStatusChange] = useState<"RESOLVED" | "CLOSED" | null>(null);
+  const [resolveModalOpenTime, setResolveModalOpenTime] = useState<number | null>(null);
 
   // Asynchronous mutation submitting states
   const [submittingReply, setSubmittingReply] = useState(false);
@@ -719,10 +768,23 @@ export default function AdminDashboard() {
         if (directHours !== undefined) {
           hoursConsumed = directHours;
         } else {
-          // Open custom Resolution Modal instead of using window.prompt
+          // Open custom Resolution Modal
+          let elapsedHours = 1.0;
+          let nowTime: number | null = null;
+          if (selectedTicket.status === "IN_PROGRESS") {
+            nowTime = Date.now();
+            // Use server-persisted accumulated time as source of truth
+            const accumulatedSeconds = selectedTicket.accumulatedWorkTime ?? 0;
+            const currentSessionSeconds = selectedTicket.workTimerStartedAt
+              ? Math.max(0, Math.floor((nowTime - new Date(selectedTicket.workTimerStartedAt).getTime()) / 1000))
+              : 0;
+            const totalSeconds = accumulatedSeconds + currentSessionSeconds;
+            elapsedHours = Math.max(0, Math.round((totalSeconds / 3600) * 100) / 100);
+          }
           setPendingStatusChange(updates.status as any);
-          setResolveTicketHours(1.0);
+          setResolveTicketHours(elapsedHours);
           setResolveTicketNotes("");
+          setResolveModalOpenTime(nowTime);
           setShowResolveModal(true);
           return;
         }
@@ -804,6 +866,7 @@ export default function AdminDashboard() {
       await updateTicketDetails({ status: pendingStatusChange }, resolveTicketHours, resolveTicketNotes);
       setShowResolveModal(false);
       setPendingStatusChange(null);
+      setResolveModalOpenTime(null);
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Failed to resolve ticket.");
@@ -1235,9 +1298,13 @@ export default function AdminDashboard() {
     const createdTime = new Date(ticket.createdAt).getTime();
 
     // Response limits (hours)
-    const responseLimit = (ticket.priority === "URGENT" || ticket.priority === "HIGH") ? 2 : (ticket.priority === "MEDIUM" ? 8 : 24);
+    const responseLimit = ticket.slaResponseDeadline
+      ? (new Date(ticket.slaResponseDeadline).getTime() - createdTime) / (1000 * 60 * 60)
+      : (ticket.priority === "URGENT" || ticket.priority === "HIGH") ? 2 : (ticket.priority === "MEDIUM" ? 8 : 24);
     // Resolution limits (hours)
-    const resolutionLimit = (ticket.priority === "URGENT" || ticket.priority === "HIGH") ? 8 : (ticket.priority === "MEDIUM" ? 24 : 72);
+    const resolutionLimit = ticket.slaResolutionDeadline
+      ? (new Date(ticket.slaResolutionDeadline).getTime() - createdTime) / (1000 * 60 * 60)
+      : (ticket.priority === "URGENT" || ticket.priority === "HIGH") ? 8 : (ticket.priority === "MEDIUM" ? 24 : 72);
 
     let responseHours = 0;
     let responseMet = false;
@@ -1727,6 +1794,13 @@ export default function AdminDashboard() {
                             <StatusIcon status={t.status} />
                             {t.status.replace("_", " ")}
                           </span>
+                          {t.status === "IN_PROGRESS" && (
+                            <TicketWorkTimer
+                              ticket={t}
+                              isDark={isDark}
+                              frozenAt={selectedTicket?.id === t.id ? resolveModalOpenTime : null}
+                            />
+                          )}
                           <span className={priorityBadgeClass(t.priority)}>
                             <PriorityIconComponent priority={t.priority} />
                             {formatPriorityLabel(t.priority)}
@@ -1791,6 +1865,17 @@ export default function AdminDashboard() {
                           #TK-{selectedTicket.id.slice(0, 8).toUpperCase()}
                           <Copy className="w-3.5 h-3.5 opacity-75 shrink-0" />
                         </span>
+                        <span className={statusBadgeClass(selectedTicket.status)}>
+                          <StatusIcon status={selectedTicket.status} />
+                          {selectedTicket.status.replace("_", " ")}
+                        </span>
+                        {selectedTicket.status === "IN_PROGRESS" && (
+                          <TicketWorkTimer
+                            ticket={selectedTicket}
+                            isDark={isDark}
+                            frozenAt={resolveModalOpenTime}
+                          />
+                        )}
                         {selectedTicket.isEscalated && (
                           <span className="text-[9px] font-extrabold uppercase tracking-wider bg-red-500 text-white px-2 py-0.5 rounded flex items-center gap-0.5 w-fit">
                             <ArrowUpCircle className="w-2.5 h-2.5" />
@@ -1822,7 +1907,7 @@ export default function AdminDashboard() {
                       </button>
                     )}
                     
-                    {selectedTicket.status === "OPEN" && (
+                    {selectedTicket.agent?.id === user.id && selectedTicket.status === "OPEN" && (
                       <button 
                         onClick={() => updateTicketDetails({ status: "IN_PROGRESS" })}
                         disabled={updatingTicketDetails}
@@ -4705,11 +4790,21 @@ export default function AdminDashboard() {
             onClose={() => {
               setShowResolveModal(false);
               setPendingStatusChange(null);
+              setResolveModalOpenTime(null);
             }}
             onHoursChange={setResolveTicketHours}
             onNotesChange={setResolveTicketNotes}
             onSubmit={handleResolveSubmit}
             submitting={submittingResolve}
+            elapsedMs={(() => {
+              if (selectedTicket.status !== "IN_PROGRESS") return undefined;
+              const nowTime = resolveModalOpenTime ?? Date.now();
+              const accumulatedSeconds = selectedTicket.accumulatedWorkTime ?? 0;
+              const currentSessionSeconds = selectedTicket.workTimerStartedAt
+                ? Math.max(0, Math.floor((nowTime - new Date(selectedTicket.workTimerStartedAt).getTime()) / 1000))
+                : 0;
+              return (accumulatedSeconds + currentSessionSeconds) * 1000;
+            })()}
           />
         )}
 
@@ -5973,7 +6068,6 @@ function SearchableSelect({ value, onChange, options, placeholder, isDark, disab
   );
 }
 
-// ── Custom Resolve Ticket Modal ──────────────────────────────────────
 interface ResolveTicketModalProps {
   ticket: TicketData;
   customerUser: UserProfile | undefined;
@@ -5985,11 +6079,20 @@ interface ResolveTicketModalProps {
   onNotesChange: (v: string) => void;
   onSubmit: (e: React.FormEvent, files: File[]) => void;
   submitting?: boolean;
+  elapsedMs?: number;
 }
 
 function ResolveTicketModal({
-  ticket, customerUser, hours, notes, isDark, onClose, onHoursChange, onNotesChange, onSubmit, submitting = false
+  ticket, customerUser, hours, notes, isDark, onClose, onHoursChange, onNotesChange, onSubmit, submitting = false, elapsedMs
 }: ResolveTicketModalProps) {
+  const formatExactTime = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const hrs = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    
+    return `${hrs} ${hrs === 1 ? 'hour' : 'hours'}, ${mins} ${mins === 1 ? 'minute' : 'minutes'}, ${secs} ${secs === 1 ? 'second' : 'seconds'}`;
+  };
   const [screenshots, setScreenshots] = React.useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = React.useState<string[]>([]);
   const [lightboxUrl, setLightboxUrl] = React.useState<string | null>(null);
@@ -6064,11 +6167,23 @@ function ResolveTicketModal({
 
           <div className="admin-form-group">
             <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Support Credit Hours to Consume</label>
+            {elapsedMs !== undefined && elapsedMs > 0 && (
+              <div className={`mb-2.5 p-3 rounded-xl border flex items-start gap-2 text-xs ${
+                isDark ? "bg-[#38b1f7]/5 border-[#38b1f7]/15 text-[#5fc0f9]" : "bg-blue-50 border-blue-250 text-blue-800"
+              }`}>
+                <Clock className="w-3.5 h-3.5 mt-0.5 text-amber-500 shrink-0 animate-pulse" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">Timer Paused</p>
+                  <p className="font-mono text-[10px]">Exact elapsed time: {formatExactTime(elapsedMs)}</p>
+                  <p className="text-[10px] opacity-75">Equivalent decimal: {hours} hrs</p>
+                </div>
+              </div>
+            )}
             <input 
               type="number" 
               required 
               min={0}
-              step={0.1}
+              step={0.01}
               value={hours} 
               onChange={e => onHoursChange(parseFloat(e.target.value) || 0)} 
               className={`admin-input ${isDark ? "admin-dark" : ""}`} 
