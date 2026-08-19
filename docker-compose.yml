@@ -3,14 +3,23 @@ services:
     image: pgvector/pgvector:pg16
     container_name: ocs-postgres
     restart: always
+    # Security: Bind PostgreSQL port strictly to 127.0.0.1 (localhost)
+    # so PM2 apps on the host can connect, but external internet traffic cannot reach port 5432 directly.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: ocs_helpdesk
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-ocs_helpdesk}
     volumes:
+      # Persistent named Docker volume for database data
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-ocs_helpdesk}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   pgdata:
+    driver: local
