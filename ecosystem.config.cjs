@@ -2,18 +2,24 @@ const path = require("path");
 const fs = require("fs");
 const dotenv = require("dotenv");
 
-// Resolve environment variables from .env.production, root .env, or apps/api/.env
-const rootProdEnv = path.join(__dirname, ".env.production");
-const rootEnv = path.join(__dirname, ".env");
-const apiEnv = path.join(__dirname, "apps/api/.env");
+// Candidate environment files in order of priority (first takes precedence)
+const candidateEnvPaths = [
+  path.join(__dirname, ".env.production"),
+  path.join(__dirname, ".env"),
+  path.join(__dirname, "apps/api/.env.production"),
+  path.join(__dirname, "apps/api/.env"),
+  path.join(__dirname, "apps/web/.env.production"),
+  path.join(__dirname, "apps/web/.env")
+];
 
 let parsedEnv = {};
-if (fs.existsSync(rootProdEnv)) {
-  parsedEnv = dotenv.config({ path: rootProdEnv }).parsed || {};
-} else if (fs.existsSync(rootEnv)) {
-  parsedEnv = dotenv.config({ path: rootEnv }).parsed || {};
-} else if (fs.existsSync(apiEnv)) {
-  parsedEnv = dotenv.config({ path: apiEnv }).parsed || {};
+// Read in reverse order so higher priority files overwrite lower priority
+for (let i = candidateEnvPaths.length - 1; i >= 0; i--) {
+  const envPath = candidateEnvPaths[i];
+  if (fs.existsSync(envPath)) {
+    const res = dotenv.config({ path: envPath }).parsed || {};
+    parsedEnv = { ...parsedEnv, ...res };
+  }
 }
 
 module.exports = {
