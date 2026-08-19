@@ -31,7 +31,7 @@ module.exports = {
       name: "ocs-web",
       cwd: path.join(__dirname, "apps/web"),
       script: "node_modules/next/dist/bin/next",
-      args: "start -p 3000",
+      args: "start -p 3001",
       instances: "max", // Cluster mode across CPU cores
       exec_mode: "cluster",
       autorestart: true,
