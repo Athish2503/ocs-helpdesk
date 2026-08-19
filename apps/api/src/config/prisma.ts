@@ -1,3 +1,4 @@
+import dotenv from "dotenv";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
@@ -8,6 +9,10 @@ type PrismaClientInstance = InstanceType<typeof PrismaClient>;
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClientInstance };
 
 function createPrismaClient(): PrismaClientInstance {
+  if (!process.env["DATABASE_URL"]) {
+    // Fallback load from .env if not injected by runtime environment
+    dotenv.config();
+  }
   const connectionString = process.env["DATABASE_URL"];
   if (!connectionString) throw new Error("DATABASE_URL environment variable is not set");
 

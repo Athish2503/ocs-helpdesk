@@ -1,4 +1,20 @@
 const path = require("path");
+const fs = require("fs");
+const dotenv = require("dotenv");
+
+// Resolve environment variables from .env.production, root .env, or apps/api/.env
+const rootProdEnv = path.join(__dirname, ".env.production");
+const rootEnv = path.join(__dirname, ".env");
+const apiEnv = path.join(__dirname, "apps/api/.env");
+
+let parsedEnv = {};
+if (fs.existsSync(rootProdEnv)) {
+  parsedEnv = dotenv.config({ path: rootProdEnv }).parsed || {};
+} else if (fs.existsSync(rootEnv)) {
+  parsedEnv = dotenv.config({ path: rootEnv }).parsed || {};
+} else if (fs.existsSync(apiEnv)) {
+  parsedEnv = dotenv.config({ path: apiEnv }).parsed || {};
+}
 
 module.exports = {
   apps: [
@@ -16,9 +32,9 @@ module.exports = {
       max_memory_restart: "1G",
       env: {
         NODE_ENV: "production",
-        PORT: 4000
+        PORT: 4000,
+        ...parsedEnv
       },
-      env_file: path.join(__dirname, ".env.production"),
       error_file: path.join(__dirname, "logs/api-error.log"),
       out_file: path.join(__dirname, "logs/api-out.log"),
       log_date_format: "YYYY-MM-DD HH:mm:ss Z"
@@ -39,9 +55,9 @@ module.exports = {
       max_memory_restart: "1G",
       env: {
         NODE_ENV: "production",
-        PORT: 3001
+        PORT: 3001,
+        ...parsedEnv
       },
-      env_file: path.join(__dirname, ".env.production"),
       error_file: path.join(__dirname, "logs/web-error.log"),
       out_file: path.join(__dirname, "logs/web-out.log"),
       log_date_format: "YYYY-MM-DD HH:mm:ss Z"

@@ -1,6 +1,5 @@
 // Load environment variables FIRST — before any other imports that may read process.env
-import dotenv from "dotenv";
-dotenv.config();
+import "dotenv/config";
 import app from "./app.js";
 import { seedInitialData } from "./utils/seed.js";
 import { startQueueScheduler } from "./services/crm-queue.service.js";
