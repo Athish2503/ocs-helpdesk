@@ -22,10 +22,13 @@ for (let i = candidateEnvPaths.length - 1; i >= 0; i--) {
   }
 }
 
+// Remove generic PORT from parsedEnv so it doesn't collide across web and api
+delete parsedEnv.PORT;
+
 module.exports = {
   apps: [
     // -------------------------------------------------------------------------
-    // Backend Express API Process
+    // Backend Express API Process (Port 4000)
     // -------------------------------------------------------------------------
     {
       name: "ocs-api",
@@ -37,9 +40,9 @@ module.exports = {
       watch: false,
       max_memory_restart: "1G",
       env: {
+        ...parsedEnv,
         NODE_ENV: "production",
-        PORT: 4000,
-        ...parsedEnv
+        PORT: 4000
       },
       error_file: path.join(__dirname, "logs/api-error.log"),
       out_file: path.join(__dirname, "logs/api-out.log"),
@@ -47,7 +50,7 @@ module.exports = {
     },
 
     // -------------------------------------------------------------------------
-    // Frontend Next.js Process
+    // Frontend Next.js Process (Port 3001)
     // -------------------------------------------------------------------------
     {
       name: "ocs-web",
@@ -60,9 +63,9 @@ module.exports = {
       watch: false,
       max_memory_restart: "1G",
       env: {
+        ...parsedEnv,
         NODE_ENV: "production",
-        PORT: 3001,
-        ...parsedEnv
+        PORT: 3001
       },
       error_file: path.join(__dirname, "logs/web-error.log"),
       out_file: path.join(__dirname, "logs/web-out.log"),

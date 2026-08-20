@@ -30,12 +30,40 @@ function loadEnvironmentVariables() {
         }
     }
 }
+/**
+ * Sanitizes and formats PostgreSQL DATABASE_URL connection strings.
+ * Automatically URL-encodes special characters in passwords (like @, #, $, !, etc.)
+ * that cause Prisma P1013 ("invalid port number in database URL") errors.
+ */
+function sanitizeDatabaseUrl(urlStr) {
+    let cleanUrl = urlStr.trim().replace(/^["']|["']$/g, "");
+    // If missing port, default to 5432
+    if (cleanUrl.match(/^postgres(ql)?:\/\/[^/]+\/[^/]+$/) && !cleanUrl.includes(":", 12)) {
+        cleanUrl = cleanUrl.replace(/@([^/]+)\//, "@$1:5432/");
+    }
+    try {
+        // Attempt standard URL parse
+        new URL(cleanUrl);
+        return cleanUrl;
+    }
+    catch (_err) {
+        // If standard URL constructor failed, attempt regex auto-encoding for password
+        const match = cleanUrl.match(/^(postgresql:\/\/|postgres:\/\/)([^:]+):(.+)@([^@\/:]+)(:\d+)?\/(.+)$/);
+        if (match) {
+            const [, protocol, user, pass, host, port = ":5432", rest] = match;
+            const encodedPass = encodeURIComponent(pass);
+            return `${protocol}${user}:${encodedPass}@${host}${port}/${rest}`;
+        }
+        return cleanUrl;
+    }
+}
 function createPrismaClient() {
     loadEnvironmentVariables();
-    const connectionString = process.env["DATABASE_URL"];
-    if (!connectionString) {
+    const rawConnectionString = process.env["DATABASE_URL"];
+    if (!rawConnectionString) {
         throw new Error("DATABASE_URL environment variable is not set. Check your .env or .env.production file.");
     }
+    const connectionString = sanitizeDatabaseUrl(rawConnectionString);
     const pool = new Pool({ connectionString });
     const adapter = new PrismaPg(pool);
     return new PrismaClient({
