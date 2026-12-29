@@ -53,11 +53,13 @@ import {
   RotateCw,
   RefreshCw,
   Lock,
+  Paperclip,
 } from "lucide-react";
 import { useDialog } from "../../../context/DialogContext";
 import AdminShell, { AdminShellSkeleton } from "../../../components/admin/AdminShell";
 import Loader from "../../../components/Loader";
 import RolePermissionsManager from "../../../components/admin/RolePermissionsManager";
+import AdminCreateTicketModal from "../../../components/admin/AdminCreateTicketModal";
 
 // ── Types ──────────────────────────────────────────────────────────
 interface Category { 
@@ -87,6 +89,12 @@ interface UserProfile {
   isActive: boolean; emailVerified: boolean; createdAt: string;
   phoneNumber?: string | null;
   crmCustomerId?: string | null;
+  crmCustomer?: {
+    companyName?: string | null;
+    domains?: any[];
+    services?: any[];
+    subscriptions?: any[];
+  } | null;
   teams?: { id: string; name: string }[];
   customerCredits?: CustomerCreditsData | null;
 }
@@ -339,6 +347,10 @@ export default function AdminDashboard() {
   const [submittingCategory, setSubmittingCategory] = useState(false);
   const [submittingRoutingRule, setSubmittingRoutingRule] = useState(false);
   const [submittingSla, setSubmittingSla] = useState(false);
+
+  // Admin Create Ticket on behalf of Customer state
+  const [showCreateTicketModal, setShowCreateTicketModal] = useState(false);
+  const [createTicketInitialCustomerId, setCreateTicketInitialCustomerId] = useState("");
 
   // Team state
   const [showCreateTeam, setShowCreateTeam] = useState(false);
@@ -1663,18 +1675,33 @@ export default function AdminDashboard() {
                       <span className={`ml-2 text-xs font-normal ${isDark ? "text-slate-500" : "text-slate-400"}`}>({filteredTickets.length} of {tickets.length} shown)</span>
                     )}
                   </h2>
-                  <button 
-                    onClick={() => {
-                      setTicketSearch("");
-                      setTicketStatusFilter("ALL");
-                      setTicketPriorityFilter("ALL");
-                      setTicketCategoryFilter("ALL");
-                      setTicketSortBy("newest");
-                    }}
-                    className={`text-xs hover:underline ${isDark ? "text-[#38b1f7]" : "text-blue-600"}`}
-                  >
-                    Reset Filters
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={() => {
+                        setTicketSearch("");
+                        setTicketStatusFilter("ALL");
+                        setTicketPriorityFilter("ALL");
+                        setTicketCategoryFilter("ALL");
+                        setTicketSortBy("newest");
+                      }}
+                      className={`text-xs hover:underline ${isDark ? "text-[#38b1f7]" : "text-blue-600"}`}
+                    >
+                      Reset Filters
+                    </button>
+                    {user.role === "ADMIN" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreateTicketInitialCustomerId("");
+                          setShowCreateTicketModal(true);
+                        }}
+                        className="admin-btn-primary text-xs px-3 py-1.5 flex items-center gap-1.5"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Create Ticket
+                      </button>
+                    )}
+                  </div>
                 </div>
                 
                 {/* Search & filters row */}
@@ -3403,6 +3430,19 @@ export default function AdminDashboard() {
                               <Ticket className="w-3.5 h-3.5" />
                               Support Tickets ({clientTickets.length} total)
                             </h4>
+                            {user.role === "ADMIN" && selectedClientView && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCreateTicketInitialCustomerId(selectedClientView.id);
+                                  setShowCreateTicketModal(true);
+                                }}
+                                className="admin-btn-primary text-xs px-3 py-1.5 flex items-center gap-1.5"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                Create Ticket
+                              </button>
+                            )}
                           </div>
 
                           {clientTickets.length === 0 ? (
@@ -4819,6 +4859,23 @@ export default function AdminDashboard() {
             }}
           />
         )}
+
+        <AdminCreateTicketModal
+          isOpen={showCreateTicketModal}
+          onClose={() => setShowCreateTicketModal(false)}
+          isDark={isDark}
+          customers={users.filter(u => u.role === "CUSTOMER")}
+          categories={categories}
+          teams={teams}
+          agents={agents}
+          kbArticles={kbArticles}
+          initialCustomerId={createTicketInitialCustomerId}
+          onTicketCreated={async (createdTicket) => {
+            await refreshAllData();
+            setActiveTab("tickets");
+            selectTicket(createdTicket);
+          }}
+        />
       </div>
     </AdminShell>
   );

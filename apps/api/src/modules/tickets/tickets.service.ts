@@ -24,7 +24,8 @@ export async function createTicket(
   },
   customerId: string,
   userRole: Role,
-  creatorEmail?: string
+  creatorEmail?: string,
+  actorId?: string
 ) {
   let categoryId = input.categoryId;
 
@@ -105,6 +106,15 @@ export async function createTicket(
     teamId = rule.teamId;
   }
 
+  // Allow staff/admins to explicitly specify assignee or team when creating on behalf of a customer
+  if (userRole !== "CUSTOMER") {
+    if (input.teamId !== undefined && input.teamId !== null) {
+      teamId = input.teamId;
+    }
+    if (input.agentId !== undefined && input.agentId !== null) {
+      agentId = input.agentId;
+    }
+  }
 
   // Fetch customer's CRM Customer ID
   const customerUser = await prisma.user.findUnique({
@@ -112,10 +122,17 @@ export async function createTicket(
     select: { crmCustomerId: true, email: true }
   });
 
+  if (!customerUser) {
+    const error = new Error("Selected customer not found") as Error & { statusCode: number };
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const isCreatedOnBehalf = Boolean(actorId && actorId !== customerId);
   let createdBySecondaryEmail: string | null = null;
   let finalDescription = input.description;
 
-  if (creatorEmail && customerUser && creatorEmail.toLowerCase() !== customerUser.email.toLowerCase()) {
+  if (!isCreatedOnBehalf && creatorEmail && customerUser.email && creatorEmail.toLowerCase() !== customerUser.email.toLowerCase()) {
     if (customerUser.crmCustomerId) {
       const crmCust = await prisma.crmCustomer.findUnique({
         where: { crmCustomerId: customerUser.crmCustomerId }
@@ -168,7 +185,7 @@ export async function createTicket(
     data: {
       ticketId: ticket.id,
       toStatus: "OPEN",
-      changedById: customerId,
+      changedById: actorId || customerId,
     },
   });
 
