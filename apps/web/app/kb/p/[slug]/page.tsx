@@ -3,7 +3,6 @@
 import React, { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Printer,
   Share2,
   Calendar,
   User as UserIcon,
@@ -12,6 +11,8 @@ import {
   BookOpen,
   Copy,
   Check,
+  Download,
+  Loader2,
 } from "lucide-react";
 import useReadTracking from "../../../../components/kb/ReadTracking";
 import SEOMetaTags from "../../../../components/kb/SEOMetaTags";
@@ -46,6 +47,7 @@ export default function PublicArticlePage({ params }: PageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   // Read Telemetry
   useReadTracking(article?.id || "");
@@ -80,6 +82,30 @@ export default function PublicArticlePage({ params }: PageProps) {
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!article || downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      const response = await fetchWithAuth(`/kb/public/articles/${slug}/pdf`);
+      if (!response.ok) {
+        throw new Error("Failed to generate PDF.");
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${article.slug || "article"}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("PDF download failed:", err);
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   if (loading) {
@@ -132,7 +158,7 @@ export default function PublicArticlePage({ params }: PageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 print:bg-white print:text-slate-900">
       {/* Client-side Dynamic SEO Injections */}
       <SEOMetaTags
         title={article.meta_title || article.title}
@@ -153,7 +179,7 @@ export default function PublicArticlePage({ params }: PageProps) {
       />
 
       {/* Header Bar */}
-      <header className="sticky top-0 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800 z-30 transition-colors">
+      <header className="sticky top-0 bg-white/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200 dark:border-slate-800 z-30 transition-colors print:hidden">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <button
             onClick={() => router.back()}
@@ -172,20 +198,22 @@ export default function PublicArticlePage({ params }: PageProps) {
               {copied ? <Check size={16} className="text-green-500" /> : <Share2 size={16} />}
             </button>
             <button
-              onClick={handlePrint}
-              className="p-2 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-950 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all"
-              title="Print layout"
+              onClick={handleDownloadPdf}
+              disabled={downloadingPdf}
+              className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Download PDF"
             >
-              <Printer size={16} />
+              {downloadingPdf ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              <span>{downloadingPdf ? "Generating PDF..." : "Download PDF"}</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Hero & Meta layout */}
-      <main className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-4 gap-8 print:block">
+      <main className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-4 gap-8 print:block print:p-0 print:max-w-none">
         {/* Article Container */}
-        <article className="lg:col-span-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm print:border-none print:shadow-none print:p-0">
+        <article className="lg:col-span-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm print:bg-white print:text-slate-900 print:border-none print:shadow-none print:p-0">
           {/* Breadcrumb / Category */}
           {article.category_name && (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/20 px-2.5 py-1 rounded-full mb-4">

@@ -263,7 +263,7 @@ export default function LoginPage() {
 
           {/* Form Footer */}
           <div className="pt-6 border-t border-slate-100 text-center text-xs text-slate-500 font-body">
-            Registration is by invitation only. Please contact your CRM administrator to request credentials.
+            Accounts are created by invitation. Please contact your support administrator to get access.
           </div>
         </div>
       </div>

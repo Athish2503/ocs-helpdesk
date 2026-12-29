@@ -1264,4 +1264,85 @@ div[contenteditable]:empty::before {
   scrollbar-width: none;  /* Firefox */
 }
 
+/* ── Clean Print Stylesheet ───────────────────────────────────────────────── */
+@media print {
+  @page {
+    size: auto;
+    margin: 16mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt;
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide navigation chrome and interactive-only controls */
+  aside,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Reset cards and containers for clean paper layout */
+  article,
+  main,
+  .prose {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  h1, h2, h3, h4 {
+    color: #0f172a !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p, li {
+    color: #1e293b !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  pre, blockquote, table, img, figure {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  pre {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow: visible !important;
+  }
+
+  code {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+  }
+
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+
+  a {
+    color: #0369a1 !important;
+    text-decoration: underline !important;
+  }
+}
+
 

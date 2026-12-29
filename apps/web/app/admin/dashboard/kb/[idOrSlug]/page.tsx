@@ -12,7 +12,6 @@ import {
   HelpCircle,
   Clock,
   User,
-  Printer,
   Trash2,
   CheckCircle,
   FileCheck,
@@ -24,7 +23,11 @@ import {
   Compass,
   Lock,
   Globe,
-  Tag as TagIcon
+  Tag as TagIcon,
+  Download,
+  Loader2,
+  X,
+  ExternalLink,
 } from "lucide-react";
 import { fetchWithAuth } from "../../../../../lib/api";
 import { useDialog } from "../../../../../context/DialogContext";
@@ -51,6 +54,9 @@ export default function ArticleDetailsPage({ params }: PageProps) {
 
   // UI state actions
   const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const loadArticleData = async () => {
     try {
@@ -112,8 +118,51 @@ export default function ArticleDetailsPage({ params }: PageProps) {
     });
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handlePublishNow = async () => {
+    if (!article || publishing) return;
+    setPublishing(true);
+    try {
+      const res = await fetchWithAuth(`/kb/${article.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isPublished: true }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setArticle((prev: any) => (prev ? { ...prev, isPublished: true, ...(data.data?.article || {}) } : prev));
+      } else {
+        await dialog.alert("Failed to publish article.", "Error");
+      }
+    } catch {
+      await dialog.alert("Failed to publish article.", "Error");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!article || downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      const response = await fetchWithAuth(`/kb/${article.id}/pdf`);
+      if (!response.ok) {
+        await dialog.alert("Failed to generate PDF.", "Error");
+        return;
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${article.slug || "article"}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Failed to download PDF:", err);
+      await dialog.alert("Failed to generate PDF.", "Error");
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   if (loading) {
@@ -155,9 +204,9 @@ export default function ArticleDetailsPage({ params }: PageProps) {
   };
 
   return (
-    <div className="flex-1 bg-[#F8F9FC] dark:bg-slate-950 p-6 md:p-10 transition-colors duration-300 print:bg-white print:p-0">
+    <div className="flex-1 w-full bg-[#F8F9FC] dark:bg-slate-950 p-4 sm:p-6 lg:p-8 transition-colors duration-300">
       {/* Top Header & Breadcrumbs Area */}
-      <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 print:hidden">
+      <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         {/* Left-side Path navigators */}
         <div className="flex items-center gap-2.5 text-xs font-bold text-slate-400 dark:text-slate-500">
           <button
@@ -174,7 +223,7 @@ export default function ArticleDetailsPage({ params }: PageProps) {
             onClick={() => router.push("/admin/dashboard/kb")}
             className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
-            Knowledge Base
+            Help Articles
           </span>
           <ChevronRight size={12} className="stroke-[3px]" />
           <span className="text-slate-600 dark:text-slate-350 truncate max-w-[150px]">{article.title}</span>
@@ -197,6 +246,19 @@ export default function ArticleDetailsPage({ params }: PageProps) {
             <span>Analytics</span>
           </button>
           <button
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850 transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Download PDF"
+          >
+            {downloadingPdf ? (
+              <Loader2 size={13} className="stroke-[2.5px] animate-spin" />
+            ) : (
+              <Download size={13} className="stroke-[2.5px]" />
+            )}
+            <span>{downloadingPdf ? "Generating PDF..." : "Download PDF"}</span>
+          </button>
+          <button
             onClick={handleShare}
             className={`flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-850 transition-all shadow-xs ${
               copied ? "text-green-600 dark:text-green-400" : "text-slate-600 dark:text-slate-300"
@@ -215,9 +277,9 @@ export default function ArticleDetailsPage({ params }: PageProps) {
       </div>
 
       {/* Main content split viewport */}
-      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      <div className="w-full grid grid-cols-1 xl:grid-cols-4 gap-6 items-start">
         {/* Left Column - Article Content & Expanded Analytics */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
+        <div className="xl:col-span-3 flex flex-col gap-6">
           {/* Main Card View wrapper */}
           <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-6 md:p-8 shadow-[0_4px_20px_rgba(0,0,0,0.015)] print:shadow-none print:border-none print:p-0">
             {/* Meta Publication Badges */}
@@ -315,7 +377,7 @@ export default function ArticleDetailsPage({ params }: PageProps) {
                 <TrendingUp size={16} className="text-blue-500 stroke-[2.5px]" />
                 <div>
                   <span className="text-[10px] font-bold text-slate-800 dark:text-white uppercase tracking-wider block">
-                    Telemetry & Analytics Stats
+                    Reader Stats
                   </span>
                   <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 block mt-0.5 uppercase tracking-wide">
                     Telemetries, UTM Campaigns, and reader interactions
@@ -476,11 +538,12 @@ export default function ArticleDetailsPage({ params }: PageProps) {
         </div>
 
         {/* Right Sidebar Column - Widgets */}
-        <div className="lg:col-span-1 flex flex-col gap-6 print:hidden">
+        <div className="xl:col-span-1 flex flex-col gap-5">
           {/* Action button: REVIEW DOCUMENT */}
           <button
             type="button"
-            className="w-full py-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-3xl text-xs font-extrabold shadow-[0_4px_16px_rgba(37,99,235,0.2)] hover:shadow-[0_4px_20px_rgba(37,99,235,0.3)] transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
+            onClick={() => setReviewOpen(true)}
+            className="w-full py-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-2xl text-xs font-extrabold shadow-[0_4px_16px_rgba(37,99,235,0.2)] hover:shadow-[0_4px_20px_rgba(37,99,235,0.3)] transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
           >
             <FileCheck size={15} className="stroke-[2.5px]" />
             <span>REVIEW DOCUMENT</span>
@@ -534,11 +597,16 @@ export default function ArticleDetailsPage({ params }: PageProps) {
               
               <button
                 type="button"
-                onClick={handlePrint}
-                className="w-full py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-150/40 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-850 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-slate-655 dark:text-slate-300 transition-colors"
+                onClick={handleDownloadPdf}
+                disabled={downloadingPdf}
+                className="w-full py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-150/40 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-850 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-slate-655 dark:text-slate-300 transition-colors disabled:opacity-50"
               >
-                <Printer size={13} className="stroke-[2.5px] text-slate-400" />
-                <span>Print Document</span>
+                {downloadingPdf ? (
+                  <Loader2 size={13} className="stroke-[2.5px] animate-spin text-slate-400" />
+                ) : (
+                  <Download size={13} className="stroke-[2.5px] text-slate-400" />
+                )}
+                <span>{downloadingPdf ? "Generating PDF..." : "Download PDF"}</span>
               </button>
 
               <button
@@ -555,7 +623,7 @@ export default function ArticleDetailsPage({ params }: PageProps) {
           {/* Card 4: Reading Metadata */}
           <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.015)] flex flex-col gap-4">
             <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-              Reading Metadata
+              Article Info
             </span>
 
             <div className="flex flex-col gap-3.5 text-xs font-bold font-mono">
@@ -574,13 +642,92 @@ export default function ArticleDetailsPage({ params }: PageProps) {
                     ? "text-[#EC4899] border-pink-500/20 bg-pink-500/5 dark:bg-pink-950/10" 
                     : "text-blue-600 border-blue-500/20 bg-blue-500/5 dark:bg-blue-950/10"
                 }`}>
-                  {article.isInternal ? "Internal" : "Customer"}
+                  {article.isInternal ? "Staff Only" : "Customer"}
                 </span>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Review Document Modal */}
+      {reviewOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <FileCheck size={18} className="text-blue-600 dark:text-blue-400" />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Review Document</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {article.isPublished ? "Published" : "Draft"} · {article.isInternal ? "Staff Only" : "Customer Visible"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {!article.isPublished && (
+                  <button
+                    type="button"
+                    onClick={handlePublishNow}
+                    disabled={publishing}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <CheckCircle size={13} />
+                    <span>{publishing ? "Publishing..." : "Publish Now"}</span>
+                  </button>
+                )}
+                {article.isPublished && !article.isInternal && article.slug && (
+                  <a
+                    href={`/kb/p/${article.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                  >
+                    <ExternalLink size={13} />
+                    <span>Open Public Page</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                  className="px-3 py-1.5 rounded-lg bg-[#38b1f7] hover:bg-[#1a9de8] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {downloadingPdf ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                  <span>{downloadingPdf ? "Generating PDF..." : "Download PDF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 sm:p-8 overflow-y-auto space-y-4">
+              {article.category?.name && (
+                <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400">
+                  {article.category.name}
+                </span>
+              )}
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                {article.title}
+              </h1>
+              <div className="text-xs text-slate-500 dark:text-slate-400 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-4">
+                <span>Author: <strong className="text-slate-700 dark:text-slate-200">{article.author?.name || "Support Team"}</strong></span>
+                <span>Updated: {new Date(article.updatedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>
+                <span>~{readTimeMins} min read</span>
+              </div>
+              <div
+                className="prose prose-slate dark:prose-invert max-w-none text-sm leading-relaxed"
+                dangerouslySetInnerHTML={{ __html: article.content }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -236,7 +236,7 @@ export default function AdminCreateTicketModal({
     list.push({
       value: "__custom__",
       label: "Other / Enter Domain Manually",
-      sublabel: "Specify a domain not listed in the customer's CRM",
+      sublabel: "Enter a domain not listed on the customer's account",
       badge: "Manual",
       badgeTone: "amber",
     });
@@ -345,7 +345,7 @@ export default function AdminCreateTicketModal({
     () => [
       {
         value: "",
-        label: "Auto-route via rules",
+        label: "Auto-assign (default)",
         sublabel: "Automatically assign team based on category & priority",
       },
       ...teams.map((t) => ({
@@ -360,7 +360,7 @@ export default function AdminCreateTicketModal({
     () => [
       {
         value: "",
-        label: "Auto-route via rules",
+        label: "Auto-assign (default)",
         sublabel: "Automatically assign agent based on routing rules",
       },
       ...agents.map((a) => ({
@@ -394,13 +394,13 @@ export default function AdminCreateTicketModal({
         { id: "customer-domain", label: "Customer & Domain" },
         { id: "subscription", label: "Subscription & Service" },
         { id: "details", label: "Request Details" },
-        { id: "review", label: "Routing & Review" },
+        { id: "review", label: "Assign & Review" },
       ];
     }
     return [
       { id: "customer-domain", label: "Customer & Domain" },
       { id: "details", label: "Request Details" },
-      { id: "review", label: "Routing & Review" },
+      { id: "review", label: "Assign & Review" },
     ];
   }, [isOcsDomain, hasSubscriptions]);
 
@@ -543,7 +543,7 @@ export default function AdminCreateTicketModal({
                   Create Ticket on Behalf of Customer
                 </h3>
                 <p className={`text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                  Follows the same customer intake flow with CRM domain, subscription &amp; service linking.
+                  Link the customer&apos;s domain, plan, and service just like they would in their portal.
                 </p>
               </div>
             </div>
@@ -672,7 +672,7 @@ export default function AdminCreateTicketModal({
                       {loadingCustomerCrm ? (
                         <span className="flex items-center gap-1.5 text-[11px] text-[#38b1f7] shrink-0">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          Syncing CRM...
+                          Loading customer details...
                         </span>
                       ) : (
                         <span
@@ -874,7 +874,7 @@ export default function AdminCreateTicketModal({
                   >
                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
                       <BookOpen className="w-3.5 h-3.5" />
-                      <span>Related Knowledge Base Articles</span>
+                      <span>Helpful Articles</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {suggestedKb.map((art) => (
@@ -1020,7 +1020,7 @@ export default function AdminCreateTicketModal({
                       options={teamOptions}
                       value={teamId}
                       onChange={setTeamId}
-                      placeholder="Auto-route via rules"
+                      placeholder="Auto-assign (default)"
                       searchPlaceholder="Search teams..."
                       isDark={isDark}
                       clearable={false}
@@ -1035,7 +1035,7 @@ export default function AdminCreateTicketModal({
                       options={agentOptions}
                       value={agentId}
                       onChange={setAgentId}
-                      placeholder="Auto-route via rules"
+                      placeholder="Auto-assign (default)"
                       searchPlaceholder="Search agents..."
                       isDark={isDark}
                       clearable={false}

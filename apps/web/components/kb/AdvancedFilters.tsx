@@ -89,7 +89,7 @@ export default function AdvancedFilters({
           {/* Internal vs Customer Filter */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-              <Filter size={12} /> Visibility
+              <Filter size={12} /> Who Can View
             </span>
             <select
               value={isInternal}
@@ -98,7 +98,7 @@ export default function AdvancedFilters({
             >
               <option value="all">All Visibilities</option>
               <option value="false">Customer Facing</option>
-              <option value="true">Internal Only</option>
+              <option value="true">Staff Only</option>
             </select>
           </div>
         </div>

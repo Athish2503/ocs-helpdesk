@@ -188,9 +188,9 @@ export default function NewArticlePage() {
   };
 
   return (
-    <div className="flex-1 bg-[#F8F9FC] dark:bg-slate-950 p-6 md:p-10 transition-colors duration-300">
+    <div className="flex-1 w-full bg-[#F8F9FC] dark:bg-slate-950 p-4 sm:p-6 lg:p-8 transition-colors duration-300">
       {/* Top Header & Breadcrumb Container */}
-      <div className="max-w-5xl mx-auto flex flex-col gap-4 mb-8">
+      <div className="w-full flex flex-col gap-3 mb-6">
         {/* Breadcrumb Path */}
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
           <Home size={14} className="stroke-[2.5px]" />
@@ -199,7 +199,7 @@ export default function NewArticlePage() {
             onClick={() => router.push("/admin/dashboard/kb")}
             className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
-            Knowledge Base
+            Help Articles
           </span>
           <ChevronRight size={12} className="stroke-[3px]" />
           <span className="text-slate-600 dark:text-slate-300">New Article</span>
@@ -219,14 +219,14 @@ export default function NewArticlePage() {
       </div>
 
       {/* Main Workspace Layout */}
-      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      <div className="w-full grid grid-cols-1 xl:grid-cols-4 gap-6 items-start">
         {/* Left Column - Article Editor Fields */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
+        <div className="xl:col-span-3 flex flex-col gap-5">
           {/* Card 1: Article Metadata Title Input */}
           <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.015)]">
             <div className="mb-4">
               <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
-                Article Metadata
+                Article Details
               </span>
               <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 block mt-0.5 uppercase tracking-wide">
                 Choose a clear, descriptive title
@@ -270,14 +270,14 @@ export default function NewArticlePage() {
             >
               <div>
                 <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
-                  Search Engine Optimization (SEO)
+                  Search & Link Settings
                 </span>
                 <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 block mt-0.5 uppercase tracking-wide">
-                  Override default metadata settings
+                  Customize how this article appears in search
                 </span>
               </div>
               <span className={`text-slate-400 hover:text-slate-600 text-xs font-bold transition-all px-3 py-1 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800`}>
-                {seoOpen ? "Hide" : "Show Params"}
+                {seoOpen ? "Hide" : "Show Options"}
               </span>
             </button>
 
@@ -364,7 +364,7 @@ export default function NewArticlePage() {
                   LIVE STATUS
                 </span>
                 <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mt-0.5">
-                  {isPublished ? "PUBLISHED" : "DRAFT MODE"}
+                  {isPublished ? "PUBLISHED" : "DRAFT"}
                 </span>
               </div>
               
@@ -384,14 +384,14 @@ export default function NewArticlePage() {
               </button>
             </div>
 
-            {/* Launch Article Button */}
+            {/* Save Article Button */}
             <button
               disabled={loading}
               onClick={handleSave}
               className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-extrabold shadow-[0_4px_16px_rgba(37,99,235,0.2)] hover:shadow-[0_4px_20px_rgba(37,99,235,0.3)] transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
             >
               <Rocket size={14} className="stroke-[2.5px]" />
-              <span>{loading ? "SAVING ARTICLE..." : "LAUNCH ARTICLE"}</span>
+              <span>{loading ? "Saving Article..." : "Save Article"}</span>
             </button>
           </div>
 
@@ -444,14 +444,14 @@ export default function NewArticlePage() {
             {/* Visibility Selector */}
             <div className="flex flex-col gap-1.5">
               <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                Visibility Scope
+                Who Can View This
               </label>
               <select
                 value={isInternal ? "internal" : "public"}
                 onChange={(e) => setIsInternal(e.target.value === "internal")}
                 className="w-full px-3 py-2.5 bg-slate-50/50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500/20 text-slate-600 dark:text-slate-300 cursor-pointer"
               >
-                <option value="internal">Staff Vault (Internal)</option>
+                <option value="internal">Staff Only</option>
                 <option value="public">Public / Customer-facing</option>
               </select>
             </div>

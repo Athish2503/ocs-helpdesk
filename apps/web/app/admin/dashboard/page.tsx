@@ -347,6 +347,7 @@ export default function AdminDashboard() {
   const [submittingCategory, setSubmittingCategory] = useState(false);
   const [submittingRoutingRule, setSubmittingRoutingRule] = useState(false);
   const [submittingSla, setSubmittingSla] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Admin Create Ticket on behalf of Customer state
   const [showCreateTicketModal, setShowCreateTicketModal] = useState(false);
@@ -531,6 +532,9 @@ export default function AdminDashboard() {
   };
 
   const handleToggleSlaPolicy = async (policy: SlaPolicy) => {
+    const actionKey = `toggle-sla-${policy.id}`;
+    if (busyAction) return;
+    setBusyAction(actionKey);
     try {
       const res = await fetchWithAuth(`/sla/${policy.id}/toggle`, {
         method: "PATCH",
@@ -545,6 +549,8 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       toast.error("Failed to toggle SLA Policy.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -555,6 +561,7 @@ export default function AdminDashboard() {
     );
     if (!confirm) return;
 
+    setBusyAction(`delete-sla-${id}`);
     try {
       const res = await fetchWithAuth(`/sla/${id}`, { method: "DELETE" });
       if (res.ok) {
@@ -566,6 +573,8 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       toast.error("Failed to delete SLA Policy.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -611,6 +620,9 @@ export default function AdminDashboard() {
   };
 
   const handleSendInvitation = async (userId: string, generateTempPassword = false) => {
+    const actionKey = generateTempPassword ? `invite-temp-${userId}` : `invite-link-${userId}`;
+    if (busyAction) return;
+    setBusyAction(actionKey);
     try {
       const res = await fetchWithAuth(`/users/${userId}/invite`, {
         method: "POST",
@@ -620,7 +632,7 @@ export default function AdminDashboard() {
         toast.success("Invitation email sent successfully.");
         const userObj = selectedClientView;
         if (userObj) {
-          handleSelectClient(userObj);
+          await handleSelectClient(userObj);
         }
       } else {
         const data = await res.json();
@@ -629,10 +641,15 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error(err);
       toast.error("An error occurred while sending the invitation.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleResendInvitation = async (userId: string) => {
+    const actionKey = `resend-invite-${userId}`;
+    if (busyAction) return;
+    setBusyAction(actionKey);
     try {
       const res = await fetchWithAuth(`/users/${userId}/resend-invite`, {
         method: "POST"
@@ -641,7 +658,7 @@ export default function AdminDashboard() {
         toast.success("Invitation email resent successfully.");
         const userObj = selectedClientView;
         if (userObj) {
-          handleSelectClient(userObj);
+          await handleSelectClient(userObj);
         }
       } else {
         const data = await res.json();
@@ -650,10 +667,15 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error(err);
       toast.error("An error occurred while resending the invitation.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleSendResetPasswordLink = async (userId: string) => {
+    const actionKey = `reset-link-${userId}`;
+    if (busyAction) return;
+    setBusyAction(actionKey);
     try {
       const res = await fetchWithAuth(`/users/${userId}/reset-password-link`, {
         method: "POST"
@@ -667,6 +689,8 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error(err);
       toast.error("An error occurred while sending reset link.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -1444,16 +1468,16 @@ export default function AdminDashboard() {
     });
 
   const tabTitles: Record<string, { title: string; description: string }> = {
-    overview: { title: "Overview", description: "Operational summary & quick actions" },
-    tickets: { title: "Ticket Queue", description: "Manage and assign support requests" },
-    teams: { title: "Teams", description: "Organize agents into support groups" },
-    clients: { title: "Client Accounts", description: "External customer profiles" },
-    admins: { title: "Staff Directory", description: "Agents, admins, and permissions" },
-    kb: { title: "Knowledge Base", description: "Self-service articles & documentation" },
-    routing: { title: "Categories & Routing", description: "Manage ticket categories and team assignment routing rules" },
-    permissions: { title: "Role Permissions", description: "View and configure access control permissions for user roles" },
-    credits: { title: "Client Credits", description: "Manage support credits and billing hours for customer accounts" },
-    sla: { title: "SLA Metrics", description: "Real-time compliance and SLA metrics" },
+    overview: { title: "Overview", description: "Summary & quick actions" },
+    tickets: { title: "Tickets", description: "View and reply to customer requests" },
+    teams: { title: "Teams", description: "Group staff members into support teams" },
+    clients: { title: "Customers", description: "Customer accounts, plans, and domains" },
+    admins: { title: "Staff", description: "Staff accounts and access levels" },
+    kb: { title: "Help Articles", description: "Self-service guides & documentation" },
+    routing: { title: "Categories & Auto-Assign", description: "Manage ticket categories and automatic team assignment" },
+    permissions: { title: "Access & Roles", description: "Control what each staff role can do" },
+    credits: { title: "Support Hours", description: "Manage support hour balances for customer accounts" },
+    sla: { title: "Response Targets", description: "Reply and resolution time goals" },
   };
 
   const current = tabTitles[activeTab] || tabTitles.overview;
@@ -2574,7 +2598,8 @@ export default function AdminDashboard() {
                           </button>
                           <button
                             onClick={() => handleDeleteTeam(t.id)}
-                            className={`p-1.5 rounded-lg transition-colors ${isDark ? "text-slate-500 hover:text-red-400 hover:bg-red-950/20" : "text-slate-400 hover:text-red-500 hover:bg-red-50"}`}
+                            disabled={busyAction === `delete-team-${t.id}`}
+                            className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${isDark ? "text-slate-500 hover:text-red-400 hover:bg-red-950/20" : "text-slate-400 hover:text-red-500 hover:bg-red-50"}`}
                             title="Delete team"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -3050,32 +3075,37 @@ export default function AdminDashboard() {
                     <div className={`px-6 py-3 mt-3 border-b flex flex-wrap gap-2 items-center shrink-0 ${isDark ? "border-white/[0.05] bg-white/[0.01]" : "border-slate-100 bg-slate-50/50"}`}>
                       <span className={`text-[10px] uppercase font-bold tracking-wider ${isDark ? "text-slate-500" : "text-slate-450"}`}>Actions:</span>
                       
-                      {/* Send Setup Link — disabled once activated */}
+                      {/* Send Setup Link — disabled once activated or while sending */}
                       <div title={isAccountActivated ? "Account is already activated" : ""}>
                         <button
                           onClick={() => canSendSetupLink && handleSendInvitation(cv.id, false)}
-                          disabled={!canSendSetupLink}
-                          className={`admin-btn admin-btn-primary admin-btn-sm transition-opacity ${
+                          disabled={!canSendSetupLink || busyAction !== null}
+                          className={`admin-btn admin-btn-primary admin-btn-sm transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${
                             !canSendSetupLink ? "opacity-40 cursor-not-allowed pointer-events-none" : ""
                           }`}
                           style={{ height: 28 }}
                         >
-                          <Mail className="w-3 h-3" />
-                          Send Setup Link
+                          {busyAction === `invite-link-${cv.id}` ? (
+                            <RefreshCw className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Mail className="w-3 h-3" />
+                          )}
+                          {busyAction === `invite-link-${cv.id}` ? "Sending..." : "Send Setup Link"}
                         </button>
                       </div>
 
-                      {/* Send Setup Link + Temp Pass — disabled once activated */}
+                      {/* Send Setup Link + Temp Pass — disabled once activated or while sending */}
                       <div title={isAccountActivated ? "Account is already activated" : ""}>
                         <button
                           onClick={() => canSendSetupLink && handleSendInvitation(cv.id, true)}
-                          disabled={!canSendSetupLink}
-                          className={`admin-btn admin-btn-ghost admin-btn-sm transition-opacity ${
+                          disabled={!canSendSetupLink || busyAction !== null}
+                          className={`admin-btn admin-btn-ghost admin-btn-sm transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${
                             !canSendSetupLink ? "opacity-40 cursor-not-allowed pointer-events-none" : ""
                           }`}
                           style={{ height: 28 }}
                         >
-                          Send Setup Link + Temp Pass
+                          {busyAction === `invite-temp-${cv.id}` && <RefreshCw className="w-3 h-3 animate-spin" />}
+                          {busyAction === `invite-temp-${cv.id}` ? "Sending..." : "Send Setup Link + Temp Password"}
                         </button>
                       </div>
 
@@ -3083,10 +3113,12 @@ export default function AdminDashboard() {
                       {canResend && (
                         <button
                           onClick={() => handleResendInvitation(cv.id)}
-                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                          disabled={busyAction !== null}
+                          className="admin-btn admin-btn-ghost admin-btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
                           style={{ height: 28 }}
                         >
-                          Resend Invitation
+                          {busyAction === `resend-invite-${cv.id}` && <RefreshCw className="w-3 h-3 animate-spin" />}
+                          {busyAction === `resend-invite-${cv.id}` ? "Resending..." : "Resend Invitation"}
                         </button>
                       )}
 
@@ -3094,25 +3126,34 @@ export default function AdminDashboard() {
                       {isAccountActivated && (
                         <button
                           onClick={() => handleSendResetPasswordLink(cv.id)}
-                          className={`admin-btn admin-btn-ghost admin-btn-sm`}
+                          disabled={busyAction !== null}
+                          className="admin-btn admin-btn-ghost admin-btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
                           style={{ height: 28 }}
                         >
-                          Send Reset Link
+                          {busyAction === `reset-link-${cv.id}` && <RefreshCw className="w-3 h-3 animate-spin" />}
+                          {busyAction === `reset-link-${cv.id}` ? "Sending..." : "Send Reset Link"}
                         </button>
                       )}
 
                       {/* Toggle Login Access */}
                       <button
                         onClick={() => handleUpdateUser(cv.id, { isActive: !cv.isActive })}
-                        className={`admin-btn admin-btn-sm ${
+                        disabled={submittingUser || busyAction !== null}
+                        className={`admin-btn admin-btn-sm disabled:opacity-50 disabled:cursor-not-allowed ${
                           cv.isActive
                             ? "text-amber-600 border border-amber-200 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400"
                             : "text-emerald-600 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400"
                         }`}
                         style={{ height: 28, gap: 4 }}
                       >
-                        {cv.isActive ? <MinusCircle className="w-3 h-3" /> : <CheckCircle className="w-3 h-3" />}
-                        {cv.isActive ? "Disable Login" : "Enable Login"}
+                        {submittingUser ? (
+                          <RefreshCw className="w-3 h-3 animate-spin" />
+                        ) : cv.isActive ? (
+                          <MinusCircle className="w-3 h-3" />
+                        ) : (
+                          <CheckCircle className="w-3 h-3" />
+                        )}
+                        {submittingUser ? "Updating..." : cv.isActive ? "Disable Login" : "Enable Login"}
                       </button>
 
                       {/* Adjust Credits Action */}
@@ -4598,13 +4639,14 @@ export default function AdminDashboard() {
                                 <td>
                                   <button
                                     onClick={() => handleToggleSlaPolicy(p)}
-                                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
+                                    disabled={busyAction !== null}
+                                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                                       p.isActive
                                         ? isDark ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-200 text-emerald-700"
                                         : isDark ? "bg-slate-800 border-slate-700 text-slate-500" : "bg-slate-100 border-slate-200 text-slate-500"
                                     }`}
                                   >
-                                    {p.isActive ? "● Active" : "○ Inactive"}
+                                    {busyAction === `toggle-sla-${p.id}` ? "Updating..." : p.isActive ? "● Active" : "○ Inactive"}
                                   </button>
                                 </td>
                                 <td className="text-center">
@@ -4621,7 +4663,8 @@ export default function AdminDashboard() {
                                     {user.role === "ADMIN" && (
                                       <button
                                         onClick={() => handleDeleteSlaPolicy(p.id, p.name)}
-                                        className="p-1.5 rounded transition-all hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-500"
+                                        disabled={busyAction !== null}
+                                        className="p-1.5 rounded transition-all hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed"
                                         title="Delete Policy"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />

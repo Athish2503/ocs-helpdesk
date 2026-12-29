@@ -44,20 +44,20 @@ interface AdminSidebarProps {
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, href: "/admin/dashboard?tab=overview" },
-  { id: "tickets", label: "Ticket Queue", icon: Ticket, href: "/admin/dashboard?tab=tickets" },
+  { id: "tickets", label: "Tickets", icon: Ticket, href: "/admin/dashboard?tab=tickets" },
   { id: "teams", label: "Teams", icon: Layers, href: "/admin/dashboard?tab=teams" },
 ];
 
 const ADMIN_NAV_ITEMS = [
-  { id: "clients", label: "Client Accounts", icon: Users, href: "/admin/dashboard?tab=clients" },
-  { id: "admins", label: "Staff Directory", icon: UserCog, href: "/admin/dashboard?tab=admins" },
-  { id: "routing", label: "Categories & Routing", icon: Settings, href: "/admin/dashboard?tab=routing" },
-  { id: "permissions", label: "Role Permissions", icon: ShieldCheck, href: "/admin/dashboard?tab=permissions" },
-  { id: "credits", label: "Client Credits", icon: Clock, href: "/admin/dashboard?tab=credits" },
-  { id: "sla", label: "SLA Metrics", icon: BarChart2, href: "/admin/dashboard?tab=sla" },
+  { id: "clients", label: "Customers", icon: Users, href: "/admin/dashboard?tab=clients" },
+  { id: "admins", label: "Staff", icon: UserCog, href: "/admin/dashboard?tab=admins" },
+  { id: "routing", label: "Categories & Auto-Assign", icon: Settings, href: "/admin/dashboard?tab=routing" },
+  { id: "permissions", label: "Access & Roles", icon: ShieldCheck, href: "/admin/dashboard?tab=permissions" },
+  { id: "credits", label: "Support Hours", icon: Clock, href: "/admin/dashboard?tab=credits" },
+  { id: "sla", label: "Response Targets", icon: BarChart2, href: "/admin/dashboard?tab=sla" },
 ];
 
-const KB_ITEM = { id: "kb", label: "Knowledge Base", icon: BookOpen, href: "/admin/dashboard/kb" };
+const KB_ITEM = { id: "kb", label: "Help Articles", icon: BookOpen, href: "/admin/dashboard/kb" };
 
 export default function AdminSidebar({
   user,

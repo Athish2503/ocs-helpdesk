@@ -262,9 +262,9 @@ export default function EditArticlePage({ params }: PageProps) {
   }
 
   return (
-    <div className="flex-1 bg-[#F8F9FC] dark:bg-slate-950 p-6 md:p-10 transition-colors duration-300">
+    <div className="flex-1 w-full bg-[#F8F9FC] dark:bg-slate-950 p-4 sm:p-6 lg:p-8 transition-colors duration-300">
       {/* Top Header & Breadcrumb Container */}
-      <div className="max-w-5xl mx-auto flex flex-col gap-4 mb-8">
+      <div className="w-full flex flex-col gap-3 mb-6">
         {/* Breadcrumb Path */}
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
           <Home size={14} className="stroke-[2.5px]" />
@@ -273,7 +273,7 @@ export default function EditArticlePage({ params }: PageProps) {
             onClick={() => router.push("/admin/dashboard/kb")}
             className="hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
-            Knowledge Base
+            Help Articles
           </span>
           <ChevronRight size={12} className="stroke-[3px]" />
           <span 
@@ -300,9 +300,9 @@ export default function EditArticlePage({ params }: PageProps) {
       </div>
 
       {/* Main Workspace Layout */}
-      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      <div className="w-full grid grid-cols-1 xl:grid-cols-4 gap-6 items-start">
         {/* Left Column - Work Tabs & Editor */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
+        <div className="xl:col-span-3 flex flex-col gap-5">
           {/* Main Card holding Workspace Tabs */}
           <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.015)]">
             {/* Header with Navigation Tabs */}

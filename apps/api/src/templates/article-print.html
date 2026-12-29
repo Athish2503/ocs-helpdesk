@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{title}} — OCS Helpdesk</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      font-size: 11pt;
+      line-height: 1.65;
+    }
+
+    .doc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-logo {
+      display: block;
+      height: 28px;
+      width: auto;
+    }
+
+    .brand-sep {
+      color: #cbd5e1;
+      font-weight: 300;
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .doc-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: #f0f9ff;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+
+    .article-title {
+      margin: 0 0 12px 0;
+      font-size: 22pt;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: #0f172a;
+      break-after: avoid;
+    }
+
+    .article-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 9.5pt;
+      color: #64748b;
+      padding-bottom: 16px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .article-meta strong {
+      color: #334155;
+      font-weight: 600;
+    }
+
+    .article-content {
+      color: #1e293b;
+      font-size: 10.5pt;
+      line-height: 1.7;
+    }
+
+    .article-content h1,
+    .article-content h2,
+    .article-content h3,
+    .article-content h4 {
+      color: #0f172a;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-top: 22px;
+      margin-bottom: 10px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .article-content h2 {
+      font-size: 14.5pt;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .article-content h3 {
+      font-size: 12pt;
+    }
+
+    .article-content p {
+      margin: 0 0 12px 0;
+      orphans: 3;
+      widows: 3;
+    }
+
+    .article-content ul,
+    .article-content ol {
+      margin: 0 0 14px 0;
+      padding-left: 22px;
+    }
+
+    .article-content li {
+      margin-bottom: 5px;
+    }
+
+    .article-content a {
+      color: #0284c7;
+      text-decoration: underline;
+    }
+
+    .article-content blockquote {
+      margin: 16px 0;
+      padding: 10px 16px;
+      border-left: 3px solid #38b1f7;
+      background: #f8fafc;
+      color: #334155;
+      break-inside: avoid;
+    }
+
+    .article-content pre {
+      margin: 14px 0;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9pt;
+      line-height: 1.5;
+      color: #0f172a;
+      white-space: pre-wrap;
+      word-break: break-word;
+      break-inside: avoid;
+    }
+
+    .article-content code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9pt;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .article-content pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    .article-content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      margin: 12px 0;
+      border: 1px solid #e2e8f0;
+      break-inside: avoid;
+    }
+
+    .article-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 9.5pt;
+      break-inside: avoid;
+    }
+
+    .article-content th,
+    .article-content td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+      text-align: left;
+    }
+
+    .article-content th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .article-tags {
+      margin-top: 26px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      font-size: 9pt;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <header class="doc-header">
+    <div class="brand">
+      <img class="brand-logo" src="{{logoDataUri}}" alt="OCS Logo" />
+      <span class="brand-sep">|</span>
+      <span class="brand-sub">Help Articles</span>
+    </div>
+    {{categoryBadge}}
+  </header>
+
+  <main>
+    <h1 class="article-title">{{title}}</h1>
+    <div class="article-meta">
+      <span><strong>Author:</strong> {{author}}</span>
+      <span><strong>Published:</strong> {{publishedDate}}</span>
+      <span><strong>Last Updated:</strong> {{updatedDate}}</span>
+    </div>
+
+    <div class="article-content">
+      {{content}}
+    </div>
+
+    {{tagsBlock}}
+  </main>
+</body>
+</html>

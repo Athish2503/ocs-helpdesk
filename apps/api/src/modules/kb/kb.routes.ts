@@ -25,6 +25,8 @@ import {
   getPublicSitemapHandler,
   getPublicArticleBySlugHandler,
   getArticleSuggestionsHandler,
+  downloadArticlePdfHandler,
+  downloadPublicArticlePdfHandler,
 } from "./kb.controller.js";
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { requireRole } from "../../middleware/role.middleware.js";
@@ -71,6 +73,13 @@ router.get("/tags", optionalAuth, listTagsHandler);
 // --- PUBLIC ROUTING ---
 router.get("/public/sitemap.xml", getPublicSitemapHandler);
 router.get(
+  "/public/articles/:slug/pdf",
+  publicSecurityMiddleware(),
+  logPublicAccess,
+  validateSlug,
+  downloadPublicArticlePdfHandler
+);
+router.get(
   "/public/articles/:slug",
   publicSecurityMiddleware(),
   logPublicAccess,
@@ -86,6 +95,7 @@ router.post(
 // --- ARTICLE ROUTING ---
 router.get("/", optionalAuth, listArticlesHandler);
 router.get("/suggest", optionalAuth, getArticleSuggestionsHandler);
+router.get("/:idOrSlug/pdf", optionalAuth, downloadArticlePdfHandler);
 router.get("/:idOrSlug", optionalAuth, getArticleByIdOrSlugHandler);
 router.post("/", requireAuth, requireRole("ADMIN", "AGENT"), createArticleHandler);
 router.patch("/:id", requireAuth, requireRole("ADMIN", "AGENT"), updateArticleHandler);

@@ -471,7 +471,9 @@ export default function CustomerDashboard() {
         setTickets(body.data.tickets || []);
       }
     } catch (err) {
-      console.error("Failed to load tickets:", err);
+      if (showSkeleton) {
+        console.warn("Unable to reach API while loading tickets:", err);
+      }
     } finally {
       if (showSkeleton) setLoadingTickets(false);
     }
@@ -489,7 +491,9 @@ export default function CustomerDashboard() {
         setMessages(ticketData.messages || []);
       }
     } catch (err) {
-      console.error("Failed to load ticket details:", err);
+      if (showLoader) {
+        console.warn("Unable to reach API while loading ticket details:", err);
+      }
     } finally {
       if (showLoader) setLoadingDetails(false);
     }
@@ -1104,7 +1108,7 @@ export default function CustomerDashboard() {
           />
 
           <CustomerNavItem
-            label="Knowledge Base"
+            label="Help Articles"
             icon={BookOpen}
             active={activeTab === "kb"}
             collapsed={isSidebarCollapsed && !isMobileSidebarOpen}
@@ -1153,16 +1157,16 @@ export default function CustomerDashboard() {
                   : activeTab === "tickets"
                   ? "My Support Tickets"
                   : activeTab === "kb"
-                  ? "Knowledge Base"
+                  ? "Help Articles"
                   : "Profile Settings"}
               </h1>
               <p className={`text-[10px] ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>
                 {activeTab === "dashboard" 
-                  ? "Metrics and active support overview" 
+                  ? "Your account summary and open requests" 
                   : activeTab === "tickets"
-                  ? "View, manage, and discuss your submitted issues"
+                  ? "View and reply to your support requests"
                   : activeTab === "kb"
-                  ? "Search and read troubleshooting guidelines and articles"
+                  ? "Find guides and answers to common questions"
                   : "Manage your personal profile and account credentials"}
               </p>
             </div>
@@ -1328,7 +1332,7 @@ export default function CustomerDashboard() {
                           : 'text-[#0d7fc0] hover:text-[#085f90] border-slate-100'
                       }`}
                     >
-                      <span>View active queues</span>
+                      <span>View open tickets</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1339,7 +1343,7 @@ export default function CustomerDashboard() {
                   }`}>
                     <div>
                       <div className="flex justify-between items-center mb-3">
-                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>Service Resolution</h3>
+                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>Solved Tickets</h3>
                         <span className={`text-xs font-mono px-2 py-0.5 rounded border ${
                           isDark ? 'bg-green-950/40 text-[#12B76A] border-green-500/20' : 'bg-green-50 text-green-700 border-green-200'
                         }`}>Active</span>
@@ -1349,7 +1353,7 @@ export default function CustomerDashboard() {
                     <p className={`text-[11px] leading-relaxed pt-4 border-t ${
                       isDark ? 'text-[#94A3B8] border-white/[0.03]' : 'text-slate-500 border-slate-100'
                     }`}>
-                      Resolution check matches {resolvedTicketsCount} resolved out of {tickets.length} total tickets.
+                      {resolvedTicketsCount} of {tickets.length} tickets resolved.
                     </p>
                   </div>
 
@@ -1359,7 +1363,7 @@ export default function CustomerDashboard() {
                   }`}>
                     <div>
                       <div className="flex justify-between items-center mb-3">
-                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>Support Credits</h3>
+                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>Support Hours</h3>
                         <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
                           credits && credits.remainingHours > 0
                             ? isDark ? "bg-emerald-950/40 text-[#12B76A] border-emerald-500/20" : "bg-emerald-50 text-emerald-700 border-emerald-200"
