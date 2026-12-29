@@ -799,6 +799,75 @@ h1, h2, h3, h4, h5, h6 {
   border-color: rgba(56, 177, 247, 0.3);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   CUSTOMER PORTAL DESIGN SYSTEM — Semantic Tokens (Light & Dark)
+   ═══════════════════════════════════════════════════════════════════ */
+.customer-portal {
+  --portal-bg: #F7F9FC;
+  --portal-card: #FFFFFF;
+  --portal-elevated: #F1F5F9;
+  --portal-text: #172033;
+  --portal-text-secondary: #64748B;
+  --portal-text-muted: #94A3B8;
+  --portal-accent: #0EA5E9;
+  --portal-accent-hover: #0284C7;
+  --portal-accent-subtle: rgba(14, 165, 233, 0.1);
+  --portal-secondary: #6366F1;
+  --portal-secondary-subtle: rgba(99, 102, 241, 0.1);
+  --portal-success: #10B981;
+  --portal-success-subtle: rgba(16, 185, 129, 0.1);
+  --portal-warning: #F59E0B;
+  --portal-warning-subtle: rgba(245, 158, 11, 0.1);
+  --portal-error: #EF4444;
+  --portal-error-subtle: rgba(239, 68, 68, 0.1);
+  --portal-border: #E8EDF3;
+  --portal-border-strong: #CBD5E1;
+  --portal-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --portal-shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.customer-portal.admin-dark {
+  --portal-bg: #0B1120;
+  --portal-card: #111B2E;
+  --portal-elevated: #172338;
+  --portal-text: #F1F5F9;
+  --portal-text-secondary: #94A3B8;
+  --portal-text-muted: #64748B;
+  --portal-accent: #0EA5E9;
+  --portal-accent-hover: #38BDF8;
+  --portal-accent-subtle: rgba(14, 165, 233, 0.14);
+  --portal-secondary: #6366F1;
+  --portal-secondary-subtle: rgba(99, 102, 241, 0.15);
+  --portal-success: #10B981;
+  --portal-success-subtle: rgba(16, 185, 129, 0.14);
+  --portal-warning: #F59E0B;
+  --portal-warning-subtle: rgba(245, 158, 11, 0.14);
+  --portal-error: #EF4444;
+  --portal-error-subtle: rgba(239, 68, 68, 0.14);
+  --portal-border: #263449;
+  --portal-border-strong: #334155;
+  --portal-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --portal-shadow-hover: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.portal-card {
+  background-color: var(--portal-card);
+  border: 1px solid var(--portal-border);
+  border-radius: 12px;
+  box-shadow: var(--portal-shadow);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.portal-card-interactive:hover {
+  border-color: var(--portal-border-strong);
+  box-shadow: var(--portal-shadow-hover);
+}
+
+.portal-elevated {
+  background-color: var(--portal-elevated);
+  border: 1px solid var(--portal-border);
+}
+
 /* ── Admin Status Badges ─────────────────────────────────────────── */
 .admin-badge {
   display: inline-flex;

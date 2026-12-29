@@ -415,6 +415,7 @@ export default function AdminDashboard() {
   const [creditsEditingUser, setCreditsEditingUser] = useState<UserProfile | null>(null);
   const [creditsAllocated, setCreditsAllocated] = useState<number>(20);
   const [creditsDescription, setCreditsDescription] = useState<string>("");
+  const [creditsFilter, setCreditsFilter] = useState<"ALL" | "LOW" | "BILLABLE">("ALL");
 
   // Client detail view state
   const [selectedClientView, setSelectedClientView] = useState<UserProfile | null>(null);
@@ -3014,7 +3015,7 @@ export default function AdminDashboard() {
                     {[
                       { label: "Total", value: allClients.length, color: isDark ? "text-white" : "text-slate-900" },
                       { label: "Active", value: activeCount, color: "text-emerald-500" },
-                      { label: "CRM Synced", value: crmCount, color: isDark ? "text-[#5fc0f9]" : "text-blue-600" },
+                      { label: "Synced", value: crmCount, color: isDark ? "text-[#5fc0f9]" : "text-blue-600" },
                       { label: "Pending", value: pendingCount, color: "text-amber-500" },
                     ].map(stat => (
                       <div key={stat.label} className={`py-3 px-2 ${isDark ? "hover:bg-white/[0.02]" : "hover:bg-slate-50/60"} transition-colors`}>
@@ -3031,10 +3032,10 @@ export default function AdminDashboard() {
                 {/* Title row */}
                 <div className="flex items-center justify-between gap-2">
                   <h2 className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>
-                    Client Accounts
+                    Customers
                   </h2>
                   <div className="flex items-center gap-1.5">
-                    {/* Import All from CRM */}
+                    {/* Sync Customers */}
                     {user.role === "ADMIN" && (
                       <button
                         onClick={handleBulkImportCrm}
@@ -3044,22 +3045,17 @@ export default function AdminDashboard() {
                             ? isDark ? "bg-[#38b1f7]/8 border-[#38b1f7]/20 text-[#5fc0f9] opacity-70 cursor-wait" : "bg-blue-50 border-blue-200 text-blue-600 opacity-70 cursor-wait"
                             : isDark ? "bg-[#38b1f7]/10 border-[#38b1f7]/25 text-[#5fc0f9] hover:bg-[#38b1f7]/20" : "bg-blue-50 border-blue-200 text-blue-600 hover:bg-blue-100"
                         }`}
-                        title="Fetch and sync all customers from the CRM"
+                        title="Sync customer accounts"
                       >
                         {importingCrm ? (
-                          <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-                          </svg>
+                          <RefreshCw className="w-3 h-3 animate-spin" />
                         ) : (
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
-                          </svg>
+                          <RefreshCw className="w-3 h-3" />
                         )}
-                        {importingCrm ? "Importing..." : "Import All from CRM"}
+                        {importingCrm ? "Syncing..." : "Sync Customers"}
                       </button>
                     )}
-                    {/* New Client Button */}
+                    {/* New Customer Button */}
                     {user.role === "ADMIN" && (
                       <button
                         onClick={() => { setUserFormName(""); setUserFormEmail(""); setUserFormPassword(""); setUserFormRole("CUSTOMER"); setUserFormTeams([]); setShowCreateUser(true); }}
@@ -3081,39 +3077,38 @@ export default function AdminDashboard() {
                       : isDark ? "bg-emerald-500/8 border-emerald-500/20 text-emerald-400" : "bg-emerald-50 border-emerald-200 text-emerald-700"
                   }`}>
                     <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{importResult.imported} imported{importResult.failed > 0 ? `, ${importResult.failed} failed` : " successfully"}.</span>
+                    <span>{importResult.imported} synced{importResult.failed > 0 ? `, ${importResult.failed} failed` : " successfully"}.</span>
                     <button onClick={() => setImportResult(null)} className="ml-auto opacity-60 hover:opacity-100"><X className="w-3 h-3" /></button>
                   </div>
                 )}
 
-                {/* Search */}
-                <div className="relative">
-                  <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
-                  <input
-                    type="text"
-                    value={userSearch}
-                    onChange={e => setUserSearch(e.target.value)}
-                    placeholder="Search by name, email, or company..."
-                    className={`admin-input ${isDark ? "admin-dark" : ""} w-full text-xs`}
-                    style={{ height: 34, paddingLeft: "2.25rem" }}
-                  />
-                </div>
-
-                {/* Filter chips */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {(["ALL", "ACTIVE", "SUSPENDED", "PENDING", "CRM"] as const).map(f => (
-                    <button
-                      key={f}
-                      onClick={() => setClientFilter(f)}
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-all ${
-                        clientFilter === f
-                          ? isDark ? "bg-[#38b1f7]/20 border-[#38b1f7]/40 text-[#5fc0f9]" : "bg-blue-100 border-blue-300 text-blue-700"
-                          : isDark ? "bg-white/[0.03] border-white/[0.08] text-slate-500 hover:text-slate-300" : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700"
-                      }`}
-                    >
-                      {f === "ALL" ? "All" : f === "ACTIVE" ? "Active" : f === "SUSPENDED" ? "Suspended" : f === "PENDING" ? "Pending Invite" : "CRM Synced"}
-                    </button>
-                  ))}
+                {/* Search & Radix Filter */}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={e => setUserSearch(e.target.value)}
+                      placeholder="Search by name, email, or company..."
+                      className={`admin-input ${isDark ? "admin-dark" : ""} w-full text-xs`}
+                      style={{ height: 36, paddingLeft: "2.25rem" }}
+                    />
+                  </div>
+                  <div className="w-full sm:w-40">
+                    <AppSelect
+                      value={clientFilter}
+                      onChange={val => setClientFilter(val as any)}
+                      isDark={isDark}
+                      options={[
+                        { value: "ALL", label: "All Customers" },
+                        { value: "ACTIVE", label: "Active" },
+                        { value: "SUSPENDED", label: "Disabled" },
+                        { value: "PENDING", label: "Pending Invite" },
+                        { value: "CRM", label: "Synced Accounts" },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -4749,155 +4744,437 @@ export default function AdminDashboard() {
         )}
 
         {/* ══════════════════════════════════════════════════════════
-            TAB: CLIENT CREDITS
+            TAB: SUPPORT HOURS (CREDITS)
         ══════════════════════════════════════════════════════════ */}
-        {activeTab === "credits" && user.role === "ADMIN" && (
-          <div className="space-y-5">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div>
-                <h2 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Service Credit Hours</h2>
-                <p className={`text-sm mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Manage support credits and billing hours for customer accounts.</p>
-              </div>
-              <div className="relative">
-                <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
-                <input 
-                  type="text" 
-                  value={userSearch} 
-                  onChange={e => setUserSearch(e.target.value)} 
-                  placeholder="Search customer credits..." 
-                  className={`admin-input ${isDark ? "admin-dark" : ""} w-64 text-sm`} 
-                  style={{ height: 38, paddingLeft: "2.25rem" }} 
-                />
-              </div>
-            </div>
+        {activeTab === "credits" && user.role === "ADMIN" && (() => {
+          const allCustomers = users.filter(u => u.role === "CUSTOMER");
+          const totalAllocated = allCustomers.reduce((s, u) => s + (u.customerCredits?.allocatedHours ?? 20), 0);
+          const totalUsed = allCustomers.reduce((s, u) => s + (u.customerCredits?.usedHours ?? 0), 0);
+          const totalBillable = allCustomers.reduce((s, u) => s + (u.customerCredits?.billableHours ?? 0), 0);
 
-            {(() => {
-              const allCustomerUsers = users.filter(u => u.role === "CUSTOMER").filter(u => !userSearch.trim() || u.name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase()));
-              const totalCreditsPages = Math.ceil(allCustomerUsers.length / creditsPageSize) || 1;
-              const paginatedCreditUsers = allCustomerUsers.slice((creditsCurrentPage - 1) * creditsPageSize, creditsCurrentPage * creditsPageSize);
+          const filteredCustomers = allCustomers.filter(u => {
+            if (userSearch.trim()) {
+              const q = userSearch.toLowerCase();
+              if (!u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) return false;
+            }
+            const rem = u.customerCredits?.remainingHours ?? 20;
+            const alloc = u.customerCredits?.allocatedHours ?? 20;
+            const bill = u.customerCredits?.billableHours ?? 0;
+            if (creditsFilter === "LOW" && rem > alloc * 0.2) return false;
+            if (creditsFilter === "BILLABLE" && bill <= 0) return false;
+            return true;
+          });
 
-              return (
-                <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
-                  <div className="overflow-x-auto">
-                    <table className="admin-table">
-                      <thead>
+          const totalCreditsPages = Math.ceil(filteredCustomers.length / creditsPageSize) || 1;
+          const paginatedCreditUsers = filteredCustomers.slice((creditsCurrentPage - 1) * creditsPageSize, creditsCurrentPage * creditsPageSize);
+
+          return (
+            <div className="space-y-5">
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className={`text-lg font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                    Support Hours
+                  </h2>
+                  <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    Track and adjust included support hour balances for each customer account.
+                  </p>
+                </div>
+              </div>
+
+              {/* KPI Summary Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Customer Accounts</span>
+                    <Users className="w-4 h-4 text-[#38b1f7]" />
+                  </div>
+                  <p className={`text-2xl font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>{allCustomers.length}</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>With hour tracking</p>
+                </div>
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Total Allocated</span>
+                    <Clock className="w-4 h-4 text-emerald-500" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-emerald-500">{Math.round(totalAllocated * 10) / 10} hrs</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>Included across all accounts</p>
+                </div>
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Hours Used</span>
+                    <Coins className="w-4 h-4 text-amber-500" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-amber-500">{Math.round(totalUsed * 10) / 10} hrs</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>Logged on resolved tickets</p>
+                </div>
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Over-Limit Hours</span>
+                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-red-500">{Math.round(totalBillable * 10) / 10} hrs</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>Billable extra hours</p>
+                </div>
+              </div>
+
+              {/* Filter Toolbar */}
+              <div className={`admin-card p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 ${isDark ? "admin-dark" : ""}`}>
+                <div className="relative flex-1 max-w-sm">
+                  <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={e => { setUserSearch(e.target.value); setCreditsCurrentPage(1); }}
+                    placeholder="Search customer by name or email..."
+                    className={`admin-input ${isDark ? "admin-dark" : ""} w-full text-xs`}
+                    style={{ height: 36, paddingLeft: "2.25rem" }}
+                  />
+                </div>
+                <div className="w-full sm:w-52">
+                  <AppSelect
+                    value={creditsFilter}
+                    onChange={val => { setCreditsFilter(val as any); setCreditsCurrentPage(1); }}
+                    isDark={isDark}
+                    options={[
+                      { value: "ALL", label: "All Customer Accounts" },
+                      { value: "LOW", label: "Low / Out of Hours" },
+                      { value: "BILLABLE", label: "Has Over-Limit Hours" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
+                <div className="overflow-x-auto">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Customer</th>
+                        <th>Usage</th>
+                        <th>Allocated</th>
+                        <th>Remaining</th>
+                        <th>Over-Limit</th>
+                        <th className="text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredCustomers.length === 0 ? (
                         <tr>
-                          <th>Customer Name</th>
-                          <th>Email</th>
-                          <th>Allocated Credit</th>
-                          <th>Used Credits</th>
-                          <th>Remaining Credits</th>
-                          <th>Billable Credits</th>
-                          <th className="text-center">Actions</th>
+                          <td colSpan={6} className="text-center py-10">
+                            <span className={isDark ? "text-slate-500" : "text-slate-400"}>No matching customers found.</span>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {allCustomerUsers.length === 0 ? (
-                          <tr><td colSpan={7} className="text-center py-8"><span className={isDark ? "text-slate-500" : "text-slate-400"}>No customers found.</span></td></tr>
-                        ) : paginatedCreditUsers.map(u => (
+                      ) : paginatedCreditUsers.map(u => {
+                        const allocated = u.customerCredits?.allocatedHours ?? 20;
+                        const used = u.customerCredits?.usedHours ?? 0;
+                        const remaining = u.customerCredits?.remainingHours ?? allocated;
+                        const billable = u.customerCredits?.billableHours ?? 0;
+                        const pct = allocated > 0 ? Math.min(100, Math.round((used / allocated) * 100)) : 0;
+
+                        return (
                           <tr key={u.id}>
-                            <td><span className={`font-semibold text-sm ${isDark ? "text-slate-100" : "text-slate-900"}`}>{u.name}</span></td>
-                            <td><span className={`text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>{u.email}</span></td>
-                            <td><span className="font-semibold">{u.customerCredits?.allocatedHours ?? 20} hrs</span></td>
-                            <td><span className="text-amber-500 font-semibold">{u.customerCredits?.usedHours ?? 0} hrs</span></td>
-                            <td><span className="text-green-500 font-semibold">{u.customerCredits?.remainingHours ?? 20} hrs</span></td>
-                            <td><span className="text-red-500 font-semibold">{u.customerCredits?.billableHours ?? 0} hrs</span></td>
-                            <td className="text-center">
-                              <button 
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                  isDark ? "bg-[#38b1f7]/15 text-[#5fc0f9]" : "bg-sky-50 text-sky-700 border border-sky-200"
+                                }`}>
+                                  {u.name.charAt(0).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className={`font-semibold text-xs truncate ${isDark ? "text-slate-100" : "text-slate-900"}`}>{u.name}</p>
+                                  <p className={`text-[11px] truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>{u.email}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="min-w-[160px]">
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className={isDark ? "text-slate-300" : "text-slate-700"}>{used} hrs used</span>
+                                  <span className={isDark ? "text-slate-500" : "text-slate-400"}>{pct}%</span>
+                                </div>
+                                <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? "bg-slate-800" : "bg-slate-100"}`}>
+                                  <div
+                                    className={`h-full rounded-full transition-all ${
+                                      pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-[#38b1f7]"
+                                    }`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`text-xs font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>{allocated} hrs</span>
+                            </td>
+                            <td>
+                              <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                                remaining <= 0
+                                  ? "bg-red-500/10 text-red-500"
+                                  : remaining <= allocated * 0.2
+                                    ? "bg-amber-500/10 text-amber-500"
+                                    : "bg-emerald-500/10 text-emerald-500"
+                              }`}>
+                                {remaining} hrs
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`text-xs font-semibold ${billable > 0 ? "text-red-500" : isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                {billable} hrs
+                              </span>
+                            </td>
+                            <td className="text-right">
+                              <button
+                                type="button"
                                 onClick={() => {
                                   setCreditsEditingUser(u);
-                                  setCreditsAllocated(u.customerCredits?.allocatedHours ?? 20);
+                                  setCreditsAllocated(allocated);
                                   setCreditsDescription("");
                                 }}
-                                className="admin-btn admin-btn-secondary admin-btn-sm"
+                                className="admin-btn admin-btn-secondary admin-btn-sm text-xs"
                               >
-                                Adjust Credits
+                                <Coins className="w-3.5 h-3.5" />
+                                Adjust Hours
                               </button>
                             </td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <PaginationControls
-                    currentPage={creditsCurrentPage}
-                    totalPages={totalCreditsPages}
-                    totalItems={allCustomerUsers.length}
-                    pageSize={creditsPageSize}
-                    onPageChange={setCreditsCurrentPage}
-                    onPageSizeChange={setCreditsPageSize}
-                    isDark={isDark}
-                    itemLabel="customer accounts"
-                  />
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* ══════════════════════════════════════════════════════════
-            TAB: SLA MANAGEMENT & METRICS
-        ══════════════════════════════════════════════════════════ */}
-        {activeTab === "sla" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-              <div>
-                <h2 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>SLA Management & Analytics</h2>
-                <p className={`text-sm mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Configure response/resolution policies and monitor compliance metrics.</p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                {/* Sub-tab navigation */}
-                <div className={`flex items-center p-1 rounded-xl border ${isDark ? "bg-white/[0.04] border-white/[0.08]" : "bg-slate-100 border-slate-200"}`}>
-                  <button
-                    onClick={() => setSlaSubTab("policies")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      slaSubTab === "policies"
-                        ? isDark ? "bg-[#38b1f7] text-white shadow-md" : "bg-white text-slate-900 shadow-sm"
-                        : isDark ? "text-slate-400 hover:text-white" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    SLA Policies ({slaPolicies.length})
-                  </button>
-                  <button
-                    onClick={() => setSlaSubTab("metrics")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      slaSubTab === "metrics"
-                        ? isDark ? "bg-[#38b1f7] text-white shadow-md" : "bg-white text-slate-900 shadow-sm"
-                        : isDark ? "text-slate-400 hover:text-white" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Analytics & Compliance
-                  </button>
-                </div>
-
-                {user.role === "ADMIN" && (
-                  <button
-                    onClick={openSlaModalForCreate}
-                    className="admin-btn admin-btn-primary text-xs"
-                    style={{ height: 36 }}
-                  >
-                    <Plus className="w-4 h-4" />
-                    Create SLA Policy
-                  </button>
-                )}
+                <PaginationControls
+                  currentPage={creditsCurrentPage}
+                  totalPages={totalCreditsPages}
+                  totalItems={filteredCustomers.length}
+                  pageSize={creditsPageSize}
+                  onPageChange={setCreditsCurrentPage}
+                  onPageSizeChange={setCreditsPageSize}
+                  isDark={isDark}
+                  itemLabel="customer accounts"
+                />
               </div>
             </div>
+          );
+        })()}
 
-            {/* Sub-Tab 1: SLA Policies CRUD Table */}
-            {slaSubTab === "policies" && (
-              <div className="space-y-4">
+        {/* ══════════════════════════════════════════════════════════
+            TAB: RESPONSE TARGETS & PERFORMANCE (SLA)
+        ══════════════════════════════════════════════════════════ */}
+        {activeTab === "sla" && (() => {
+          const resolvedTickets = tickets.filter(t => t.status === "RESOLVED" || t.status === "CLOSED");
+          const respondedTickets = tickets.filter(t => t.firstResponseAt);
+
+          let avgFrt = 0;
+          if (respondedTickets.length > 0) {
+            const sum = respondedTickets.reduce((acc, t) => {
+              const created = new Date(t.createdAt).getTime();
+              const responded = new Date(t.firstResponseAt!).getTime();
+              return acc + Math.max(0, (responded - created) / (1000 * 60 * 60));
+            }, 0);
+            avgFrt = Math.round((sum / respondedTickets.length) * 10) / 10;
+          }
+
+          let avgTtr = 0;
+          const resolvedWithTtr = resolvedTickets.filter(t => t.ttrHours !== null && t.ttrHours !== undefined);
+          if (resolvedWithTtr.length > 0) {
+            const sum = resolvedWithTtr.reduce((acc, t) => acc + t.ttrHours!, 0);
+            avgTtr = Math.round((sum / resolvedWithTtr.length) * 10) / 10;
+          }
+
+          const getTargetsForPriority = (prio: string) => {
+            const match = slaPolicies.find(p => p.isActive && p.priority === prio)
+              || slaPolicies.find(p => p.isActive && p.priority === "ALL");
+            if (match) return { fr: match.firstResponseHours, res: match.resolutionHours };
+            if (prio === "URGENT" || prio === "HIGH") return { fr: 2, res: 8 };
+            if (prio === "MEDIUM") return { fr: 8, res: 24 };
+            return { fr: 24, res: 72 };
+          };
+
+          let responseBreaches = 0;
+          let resolutionBreaches = 0;
+          const priorityStats: Record<string, { total: number; breached: number }> = {
+            URGENT: { total: 0, breached: 0 },
+            HIGH: { total: 0, breached: 0 },
+            MEDIUM: { total: 0, breached: 0 },
+            LOW: { total: 0, breached: 0 },
+          };
+
+          tickets.forEach(t => {
+            const created = new Date(t.createdAt).getTime();
+            const targets = getTargetsForPriority(t.priority);
+            const bucket = priorityStats[t.priority] || priorityStats.LOW;
+            bucket.total += 1;
+
+            let isFrBreached = false;
+            if (t.firstResponseAt) {
+              const duration = (new Date(t.firstResponseAt).getTime() - created) / (1000 * 60 * 60);
+              if (duration > targets.fr) isFrBreached = true;
+            } else {
+              const duration = (Date.now() - created) / (1000 * 60 * 60);
+              if (duration > targets.fr) isFrBreached = true;
+            }
+            if (isFrBreached) responseBreaches++;
+
+            let isResBreached = false;
+            if (t.ttrHours !== null && t.ttrHours !== undefined) {
+              if (t.ttrHours > targets.res) isResBreached = true;
+            } else if (t.status !== "RESOLVED" && t.status !== "CLOSED") {
+              const duration = (Date.now() - created) / (1000 * 60 * 60);
+              if (duration > targets.res) isResBreached = true;
+            }
+            if (isResBreached) resolutionBreaches++;
+
+            if (isFrBreached || isResBreached || t.slaBreached) {
+              bucket.breached += 1;
+            }
+          });
+
+          const totalBreaches = responseBreaches + resolutionBreaches;
+          const totalChecks = tickets.length * 2;
+          const compliancePct = totalChecks > 0
+            ? Math.max(0, Math.round(((totalChecks - totalBreaches) / totalChecks) * 100))
+            : 100;
+
+          const activePolicyCount = slaPolicies.filter(p => p.isActive).length;
+
+          return (
+            <Tabs.Root
+              value={slaSubTab}
+              onValueChange={(val) => setSlaSubTab(val as "policies" | "metrics")}
+              className="space-y-6"
+            >
+              {/* Header + Radix Tabs.List */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                  <h2 className={`text-lg font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                    Response &amp; Resolution Targets
+                  </h2>
+                  <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    Set reply and resolution time goals and monitor how consistently your team meets them.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Tabs.List
+                    aria-label="Response Targets sections"
+                    className={`inline-flex p-1 rounded-xl border ${
+                      isDark ? "bg-slate-900/80 border-white/[0.06]" : "bg-slate-100 border-slate-200"
+                    }`}
+                  >
+                    <Tabs.Trigger
+                      value="policies"
+                      className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 outline-none cursor-pointer ${
+                        isDark
+                          ? "text-slate-400 hover:text-white data-[state=active]:bg-[#38b1f7] data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                          : "text-slate-600 hover:text-slate-900 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>Target Rules ({slaPolicies.length})</span>
+                    </Tabs.Trigger>
+                    <Tabs.Trigger
+                      value="metrics"
+                      className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 outline-none cursor-pointer ${
+                        isDark
+                          ? "text-slate-400 hover:text-white data-[state=active]:bg-[#38b1f7] data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                          : "text-slate-600 hover:text-slate-900 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                      }`}
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>Performance &amp; Compliance</span>
+                    </Tabs.Trigger>
+                  </Tabs.List>
+
+                  {user.role === "ADMIN" && (
+                    <button
+                      type="button"
+                      onClick={openSlaModalForCreate}
+                      className="admin-btn admin-btn-primary text-xs px-4"
+                      style={{ height: 36 }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      New Target Rule
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Quick KPI Overview Strip (Always visible) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className={`admin-card p-4 space-y-2 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      On-Time Rate
+                    </span>
+                    <CheckCircle className={`w-4 h-4 ${compliancePct >= 90 ? "text-emerald-500" : compliancePct >= 75 ? "text-amber-500" : "text-red-500"}`} />
+                  </div>
+                  <p className={`text-2xl font-extrabold ${compliancePct >= 90 ? "text-emerald-500" : compliancePct >= 75 ? "text-amber-500" : "text-red-500"}`}>
+                    {compliancePct}%
+                  </p>
+                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? "bg-slate-800" : "bg-slate-100"}`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        compliancePct >= 90 ? "bg-emerald-500" : compliancePct >= 75 ? "bg-amber-500" : "bg-red-500"
+                      }`}
+                      style={{ width: `${compliancePct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      Avg First Reply
+                    </span>
+                    <MessageSquare className="w-4 h-4 text-[#38b1f7]" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-[#38b1f7]">{avgFrt} hrs</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                    Across {respondedTickets.length} replied ticket(s)
+                  </p>
+                </div>
+
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      Avg Time to Solve
+                    </span>
+                    <Clock className="w-4 h-4 text-emerald-500" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-emerald-500">{avgTtr} hrs</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                    {resolvedTickets.length} solved ticket(s)
+                  </p>
+                </div>
+
+                <div className={`admin-card p-4 space-y-1.5 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      Missed Targets
+                    </span>
+                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                  </div>
+                  <p className="text-2xl font-extrabold text-red-500">{totalBreaches}</p>
+                  <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                    {responseBreaches} reply · {resolutionBreaches} resolution
+                  </p>
+                </div>
+              </div>
+
+              {/* Sub-Tab 1: Target Rules */}
+              <Tabs.Content value="policies" className="space-y-4 outline-none">
                 <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
                   <div className="overflow-x-auto">
                     <table className="admin-table">
                       <thead>
                         <tr>
-                          <th>Policy Name</th>
-                          <th>Priority Tier</th>
-                          <th>First Response Target</th>
-                          <th>Resolution Target</th>
+                          <th>Rule Name</th>
+                          <th>Priority</th>
+                          <th>First Reply Goal</th>
+                          <th>Resolution Goal</th>
                           <th>Status</th>
-                          <th className="text-center">Actions</th>
+                          <th className="text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4906,11 +5183,11 @@ export default function AdminDashboard() {
                             <td colSpan={6} className="text-center py-12">
                               <div className="flex flex-col items-center justify-center space-y-3">
                                 <Clock className={`w-8 h-8 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                                <p className={`text-sm font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>No SLA Policies defined yet.</p>
+                                <p className={`text-sm font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>No target rules defined yet.</p>
                                 {user.role === "ADMIN" && (
-                                  <button onClick={openSlaModalForCreate} className="admin-btn admin-btn-primary text-xs">
+                                  <button type="button" onClick={openSlaModalForCreate} className="admin-btn admin-btn-primary text-xs">
                                     <Plus className="w-3.5 h-3.5 mr-1 inline" />
-                                    Create First Policy
+                                    Create First Rule
                                   </button>
                                 )}
                               </div>
@@ -4932,23 +5209,24 @@ export default function AdminDashboard() {
                             return (
                               <tr key={p.id} className={isDark ? "hover:bg-white/[0.01]" : "hover:bg-slate-50/50"}>
                                 <td>
-                                  <span className={`font-bold text-sm ${isDark ? "text-slate-100" : "text-slate-900"}`}>{p.name}</span>
+                                  <span className={`font-semibold text-sm ${isDark ? "text-slate-100" : "text-slate-900"}`}>{p.name}</span>
                                 </td>
                                 <td>
                                   <span className={`admin-badge uppercase ${priorityBadge}`}>{p.priority}</span>
                                 </td>
                                 <td>
-                                  <span className="font-medium text-xs">
-                                    {p.firstResponseHours >= 1 ? `${p.firstResponseHours} hr${p.firstResponseHours > 1 ? "s" : ""}` : `${p.firstResponseHours * 60} mins`}
+                                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${isDark ? "bg-sky-500/10 text-sky-300" : "bg-sky-50 text-sky-700"}`}>
+                                    {p.firstResponseHours >= 1 ? `${p.firstResponseHours} hr${p.firstResponseHours > 1 ? "s" : ""}` : `${Math.round(p.firstResponseHours * 60)} mins`}
                                   </span>
                                 </td>
                                 <td>
-                                  <span className="font-medium text-xs">
-                                    {p.resolutionHours >= 1 ? `${p.resolutionHours} hr${p.resolutionHours > 1 ? "s" : ""}` : `${p.resolutionHours * 60} mins`}
+                                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${isDark ? "bg-emerald-500/10 text-emerald-300" : "bg-emerald-50 text-emerald-700"}`}>
+                                    {p.resolutionHours >= 1 ? `${p.resolutionHours} hr${p.resolutionHours > 1 ? "s" : ""}` : `${Math.round(p.resolutionHours * 60)} mins`}
                                   </span>
                                 </td>
                                 <td>
                                   <button
+                                    type="button"
                                     onClick={() => handleToggleSlaPolicy(p)}
                                     disabled={busyAction !== null}
                                     className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -4960,23 +5238,25 @@ export default function AdminDashboard() {
                                     {busyAction === `toggle-sla-${p.id}` ? "Updating..." : p.isActive ? "● Active" : "○ Inactive"}
                                   </button>
                                 </td>
-                                <td className="text-center">
-                                  <div className="flex items-center justify-center gap-1.5">
+                                <td className="text-right">
+                                  <div className="inline-flex items-center gap-1.5">
                                     <button
+                                      type="button"
                                       onClick={() => openSlaModalForEdit(p)}
-                                      className={`p-1.5 rounded transition-all ${
+                                      className={`p-1.5 rounded-lg transition-all ${
                                         isDark ? "hover:bg-white/[0.08] text-slate-400 hover:text-white" : "hover:bg-slate-100 text-slate-500 hover:text-slate-900"
                                       }`}
-                                      title="Edit Policy"
+                                      title="Edit Rule"
                                     >
                                       <Edit2 className="w-3.5 h-3.5" />
                                     </button>
                                     {user.role === "ADMIN" && (
                                       <button
+                                        type="button"
                                         onClick={() => handleDeleteSlaPolicy(p.id, p.name)}
                                         disabled={busyAction !== null}
-                                        className="p-1.5 rounded transition-all hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed"
-                                        title="Delete Policy"
+                                        className="p-1.5 rounded-lg transition-all hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed"
+                                        title="Delete Rule"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -4991,135 +5271,104 @@ export default function AdminDashboard() {
                     </table>
                   </div>
                 </div>
-              </div>
-            )}
+              </Tabs.Content>
 
-            {/* Sub-Tab 2: SLA Analytics & Compliance */}
-            {slaSubTab === "metrics" && (() => {
-              const resolvedTickets = tickets.filter(t => t.status === "RESOLVED" || t.status === "CLOSED");
-              const respondedTickets = tickets.filter(t => t.firstResponseAt);
-
-              let avgFrt = 0;
-              if (respondedTickets.length > 0) {
-                const sum = respondedTickets.reduce((acc, t) => {
-                  const created = new Date(t.createdAt).getTime();
-                  const responded = new Date(t.firstResponseAt!).getTime();
-                  return acc + (responded - created) / (1000 * 60 * 60);
-                }, 0);
-                avgFrt = Math.round((sum / respondedTickets.length) * 10) / 10;
-              }
-
-              let avgTtr = 0;
-              const resolvedWithTtr = resolvedTickets.filter(t => t.ttrHours !== null && t.ttrHours !== undefined);
-              if (resolvedWithTtr.length > 0) {
-                const sum = resolvedWithTtr.reduce((acc, t) => acc + t.ttrHours!, 0);
-                avgTtr = Math.round((sum / resolvedWithTtr.length) * 10) / 10;
-              }
-
-              let responseBreaches = 0;
-              let resolutionBreaches = 0;
-              tickets.forEach(t => {
-                const created = new Date(t.createdAt).getTime();
-                
-                // Response breach
-                if (t.firstResponseAt) {
-                  const responded = new Date(t.firstResponseAt).getTime();
-                  const responseDuration = (responded - created) / (1000 * 60 * 60);
-                  if (t.priority === "HIGH" || t.priority === "URGENT") {
-                    if (responseDuration > 2) responseBreaches++;
-                  } else if (t.priority === "MEDIUM") {
-                    if (responseDuration > 8) responseBreaches++;
-                  } else if (t.priority === "LOW") {
-                    if (responseDuration > 24) responseBreaches++;
-                  }
-                } else {
-                  const duration = (Date.now() - created) / (1000 * 60 * 60);
-                  if (t.priority === "HIGH" || t.priority === "URGENT") {
-                    if (duration > 2) responseBreaches++;
-                  } else if (t.priority === "MEDIUM") {
-                    if (duration > 8) responseBreaches++;
-                  } else if (t.priority === "LOW") {
-                    if (duration > 24) responseBreaches++;
-                  }
-                }
-
-                // Resolution breach
-                if (t.ttrHours !== null && t.ttrHours !== undefined) {
-                  if (t.priority === "HIGH" || t.priority === "URGENT") {
-                    if (t.ttrHours > 8) resolutionBreaches++;
-                  } else if (t.priority === "MEDIUM") {
-                    if (t.ttrHours > 24) resolutionBreaches++;
-                  } else if (t.priority === "LOW") {
-                    if (t.ttrHours > 72) resolutionBreaches++;
-                  }
-                } else if (t.status !== "RESOLVED" && t.status !== "CLOSED") {
-                  const duration = (Date.now() - created) / (1000 * 60 * 60);
-                  if (t.priority === "HIGH" || t.priority === "URGENT") {
-                    if (duration > 8) resolutionBreaches++;
-                  } else if (t.priority === "MEDIUM") {
-                    if (duration > 24) resolutionBreaches++;
-                  } else if (t.priority === "LOW") {
-                    if (duration > 72) resolutionBreaches++;
-                  }
-                }
-              });
-
-              const totalBreaches = responseBreaches + resolutionBreaches;
-              const compliancePct = tickets.length > 0 ? Math.max(0, Math.round(((tickets.length - totalBreaches) / tickets.length) * 100)) : 100;
-
-              return (
-                <>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-                    <div className={`admin-card p-5 ${isDark ? "admin-dark" : ""}`}>
-                      <p className={`text-xs font-semibold uppercase tracking-wider mb-2 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Overall Compliance</p>
-                      <p className={`text-3xl font-extrabold ${compliancePct >= 90 ? "text-emerald-500" : compliancePct >= 75 ? "text-amber-500" : "text-red-500"}`}>
-                        {compliancePct}%
+              {/* Sub-Tab 2: Performance & Compliance */}
+              <Tabs.Content value="metrics" className="space-y-5 outline-none">
+                {/* Breakdown by Priority */}
+                <div className={`admin-card p-6 space-y-4 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                        Compliance by Priority
+                      </h3>
+                      <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                        How often each priority level meets its response and resolution goals.
                       </p>
-                      <p className={`text-[10px] mt-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Target SLA compliance rate</p>
                     </div>
-                    <div className={`admin-card p-5 ${isDark ? "admin-dark" : ""}`}>
-                      <p className={`text-xs font-semibold uppercase tracking-wider mb-2 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Avg Response Time</p>
-                      <p className="text-3xl font-extrabold text-[#38b1f7]">{avgFrt} hrs</p>
-                      <p className={`text-[10px] mt-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>First response target metric</p>
-                    </div>
-                    <div className={`admin-card p-5 ${isDark ? "admin-dark" : ""}`}>
-                      <p className={`text-xs font-semibold uppercase tracking-wider mb-2 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Avg Resolution (TTR)</p>
-                      <p className="text-3xl font-extrabold text-emerald-500">{avgTtr} hrs</p>
-                      <p className={`text-[10px] mt-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Based on {resolvedTickets.length} resolved tickets</p>
-                    </div>
-                    <div className={`admin-card p-5 ${isDark ? "admin-dark" : ""}`}>
-                      <p className={`text-xs font-semibold uppercase tracking-wider mb-2 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Total Breaches</p>
-                      <p className="text-3xl font-extrabold text-red-500">{totalBreaches}</p>
-                      <p className={`text-[10px] mt-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>{responseBreaches} response / {resolutionBreaches} resolution</p>
-                    </div>
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${isDark ? "bg-white/5 text-slate-300" : "bg-slate-100 text-slate-600"}`}>
+                      {activePolicyCount} active rule(s)
+                    </span>
                   </div>
 
-                  <div className={`admin-card p-6 space-y-4 ${isDark ? "admin-dark" : ""}`}>
-                    <h3 className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Active SLA Policy Targets</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(["URGENT", "HIGH", "MEDIUM", "LOW"] as const).map(prio => {
+                      const stat = priorityStats[prio];
+                      const targets = getTargetsForPriority(prio);
+                      const pct = stat.total > 0 ? Math.max(0, Math.round(((stat.total - stat.breached) / stat.total) * 100)) : 100;
+                      return (
+                        <div key={prio} className={`p-4 rounded-xl border space-y-2.5 ${isDark ? "bg-slate-900/50 border-white/[0.06]" : "bg-slate-50/70 border-slate-200"}`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className={`admin-badge uppercase ${
+                                prio === "URGENT" ? "admin-badge-urgent" : prio === "HIGH" ? "admin-badge-high" : prio === "MEDIUM" ? "admin-badge-medium" : "admin-badge-low"
+                              }`}>
+                                {prio}
+                              </span>
+                              <span className={`text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                {stat.total} ticket(s)
+                              </span>
+                            </div>
+                            <span className={`text-sm font-bold ${pct >= 90 ? "text-emerald-500" : pct >= 75 ? "text-amber-500" : "text-red-500"}`}>
+                              {pct}%
+                            </span>
+                          </div>
+
+                          <div className={`w-full h-2 rounded-full overflow-hidden ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                pct >= 90 ? "bg-emerald-500" : pct >= 75 ? "bg-amber-500" : "bg-red-500"
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+
+                          <div className={`flex items-center justify-between text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <span>Goal: {targets.fr}h reply · {targets.res}h solve</span>
+                            <span>{stat.breached} missed</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Active Rules Summary */}
+                <div className={`admin-card p-6 space-y-4 ${isDark ? "admin-dark" : ""}`}>
+                  <h3 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>Active Target Rules</h3>
+                  {activePolicyCount === 0 ? (
+                    <p className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                      No active rules configured. Default targets (2h/8h for Urgent/High, 8h/24h for Medium, 24h/72h for Low) are being used.
+                    </p>
+                  ) : (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                       {slaPolicies.filter(p => p.isActive).map(policy => (
                         <div key={policy.id} className={`p-4 border rounded-xl ${
                           policy.priority === "URGENT" || policy.priority === "HIGH"
-                            ? isDark ? "bg-[#38b1f7]/5 border-[#38b1f7]/15" : "bg-blue-50 border-blue-100"
+                            ? isDark ? "bg-[#38b1f7]/5 border-[#38b1f7]/15" : "bg-sky-50 border-sky-200"
                             : policy.priority === "MEDIUM"
-                            ? isDark ? "bg-amber-500/5 border-amber-500/15" : "bg-amber-50 border-amber-100"
+                            ? isDark ? "bg-amber-500/5 border-amber-500/15" : "bg-amber-50 border-amber-200"
                             : isDark ? "bg-slate-500/5 border-slate-500/15" : "bg-slate-50 border-slate-200"
                         }`}>
-                          <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center justify-between mb-2">
                             <p className="font-bold">{policy.name}</p>
                             <span className="admin-badge uppercase text-[9px]">{policy.priority}</span>
                           </div>
-                          <p className="mt-2 text-slate-500 dark:text-slate-400">First Response: <span className="font-bold text-slate-800 dark:text-slate-200">{policy.firstResponseHours}h</span></p>
-                          <p className="text-slate-500 dark:text-slate-400">Resolution Target: <span className="font-bold text-slate-800 dark:text-slate-200">{policy.resolutionHours}h</span></p>
+                          <p className="text-slate-500 dark:text-slate-400">
+                            First Reply Goal: <span className="font-bold text-slate-800 dark:text-slate-200">{policy.firstResponseHours}h</span>
+                          </p>
+                          <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                            Resolution Goal: <span className="font-bold text-slate-800 dark:text-slate-200">{policy.resolutionHours}h</span>
+                          </p>
                         </div>
                       ))}
                     </div>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        )}
+                  )}
+                </div>
+              </Tabs.Content>
+            </Tabs.Root>
+          );
+        })()}
 
         {showSlaModal && (
           <SlaPolicyModal
@@ -6963,19 +7212,19 @@ function SlaPolicyModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="admin-form-group">
-              <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Priority Tier <span className="text-red-500">*</span></label>
-              <select
+              <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Priority <span className="text-red-500">*</span></label>
+              <AppSelect
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as any)}
-                className={`admin-select ${isDark ? "admin-dark" : ""} w-full text-xs`}
-                style={{ height: 38 }}
-              >
-                <option value="URGENT">URGENT</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
-                <option value="ALL">ALL (Fallback)</option>
-              </select>
+                onChange={(val) => setPriority(val as any)}
+                isDark={isDark}
+                options={[
+                  { value: "URGENT", label: "Urgent" },
+                  { value: "HIGH", label: "High" },
+                  { value: "MEDIUM", label: "Medium" },
+                  { value: "LOW", label: "Low" },
+                  { value: "ALL", label: "All Priorities (Fallback)" },
+                ]}
+              />
             </div>
 
             <div className="admin-form-group">

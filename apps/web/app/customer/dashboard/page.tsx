@@ -4,6 +4,7 @@ import { useAuth } from "../../../context/AuthContext";
 import Loader from "../../../components/Loader";
 import OcsLogo from "../../../components/OcsLogo";
 import { useToast } from "../../../context/ToastContext";
+import { CustomerProfileView } from "../../../components/customer/profile/CustomerProfileView";
 import React, { useState, useEffect, useCallback } from "react";
 
 import { fetchWithAuth } from "../../../lib/api";
@@ -155,6 +156,7 @@ function CustomerNavItem({ label, icon: Icon, active, collapsed, isDark, onClick
         type="button"
         className={`
           admin-nav-item w-full flex items-center justify-between
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]
           ${active ? "admin-nav-item-active" : ""}
           ${isDark ? "admin-dark" : ""}
           ${collapsed ? "justify-center px-0" : "px-3"}
@@ -185,7 +187,8 @@ function CustomerNavItem({ label, icon: Icon, active, collapsed, isDark, onClick
       </button>
 
       {collapsed && showTooltip && (
-        <div 
+        <div
+          role="tooltip"
           className={`absolute left-[62px] z-50 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-xl whitespace-nowrap pointer-events-none tooltip-premium-animate ${
             isDark 
               ? "bg-[#0c1525]/95 border-white/[0.08] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.6)]" 
@@ -1009,7 +1012,9 @@ export default function CustomerDashboard() {
 
   return (
     <div className={`min-h-screen flex font-body selection:bg-[#38b1f7]/30 relative overflow-hidden transition-colors duration-300 ${
-      isDark ? 'admin-dark bg-[#020617] text-[#F8FAFC]' : 'bg-[#F8FAFC] text-[#0F172A]'
+      activeTab === "profile"
+        ? `customer-portal ${isDark ? "admin-dark bg-[#0B1120] text-[#F1F5F9]" : "bg-[#F7F9FC] text-[#172033]"}`
+        : isDark ? 'admin-dark bg-[#020617] text-[#F8FAFC]' : 'bg-[#F8FAFC] text-[#0F172A]'
     }`}>
       {/* Background cyber grid and glow orbs */}
       <div className={`absolute inset-0 grid-bg pointer-events-none z-0 transition-opacity duration-300 ${
@@ -1151,7 +1156,7 @@ export default function CustomerDashboard() {
               <OcsLogo className="h-6 w-auto" color="#38b1f7" />
             </div>
             <div>
-              <h1 className={`font-bold text-lg tracking-tight ${isDark ? 'text-[#F8FAFC]' : 'text-slate-900'}`}>
+              <h1 className={`font-semibold text-[22px] leading-tight tracking-tight ${isDark ? 'text-[#F1F5F9]' : 'text-[#172033]'}`}>
                 {activeTab === "dashboard" 
                   ? "Dashboard Overview" 
                   : activeTab === "tickets"
@@ -1160,14 +1165,14 @@ export default function CustomerDashboard() {
                   ? "Help Articles"
                   : "Profile Settings"}
               </h1>
-              <p className={`text-[10px] ${isDark ? 'text-[#94A3B8]' : 'text-slate-500'}`}>
+              <p className={`text-xs mt-0.5 ${isDark ? 'text-[#94A3B8]' : 'text-[#64748B]'}`}>
                 {activeTab === "dashboard" 
                   ? "Your account summary and open requests" 
                   : activeTab === "tickets"
                   ? "View and reply to your support requests"
                   : activeTab === "kb"
                   ? "Find guides and answers to common questions"
-                  : "Manage your personal profile and account credentials"}
+                  : "Manage your personal profile and account information."}
               </p>
             </div>
           </div>
@@ -1188,18 +1193,22 @@ export default function CustomerDashboard() {
 
             {/* Refresh Button */}
             <button
+              type="button"
               onClick={() => {
                 loadTickets(true);
+                loadCredits();
+                loadCrmDetails();
                 if (selectedTicketId) loadTicketDetails(selectedTicketId);
               }}
-              className={`p-2 rounded border transition-colors ${
+              className={`p-2 rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
                 isDark 
                   ? 'bg-slate-800/40 hover:bg-slate-800 border-slate-700/30 text-[#94A3B8] hover:text-[#F8FAFC]' 
                   : 'bg-slate-100 hover:bg-slate-200/80 border-slate-200 text-slate-600 hover:text-slate-900'
               }`}
               title="Refresh Data"
+              aria-label="Refresh Data"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${(loadingTickets || loadingDetails) ? "animate-spin text-[#38b1f7]" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${(loadingTickets || loadingDetails || loadingCrm) ? "animate-spin text-[#0EA5E9]" : ""}`} />
             </button>
 
             {/* Divider */}
@@ -1562,494 +1571,19 @@ export default function CustomerDashboard() {
             )}
 
             {activeTab === "profile" && (
-              <div className="space-y-8 animate-fade-in">
-                {/* 1. Header Overview Card */}
-                <div className={`p-6 border rounded-2xl relative overflow-hidden transition-all duration-300 ${
-                  isDark ? 'glass-card bg-[#0F172A]/45 border-white/[0.06] shadow-2xl shadow-slate-950/20' : 'bg-white border-slate-200/80 shadow-sm'
-                }`}>
-                  {/* Decorative background blur shapes in dark mode */}
-                  {isDark && (
-                    <>
-                      <div className="absolute top-0 right-0 w-64 h-64 bg-[#38b1f7]/5 rounded-full blur-[80px] pointer-events-none" />
-                      <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-emerald-500/[0.02] rounded-full blur-[100px] pointer-events-none" />
-                    </>
-                  )}
-                  
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-                    <div className="flex items-start md:items-center gap-5">
-                      {/* Avatar */}
-                      <div className={`w-20 h-20 rounded-2xl flex items-center justify-center text-2xl font-bold border shrink-0 transition-transform hover:scale-105 duration-300 ${
-                        isDark 
-                          ? 'bg-[#38b1f7]/10 text-[#5fc0f9] border-[#38b1f7]/20 shadow-[0_0_20px_rgba(56,177,247,0.15)]' 
-                          : 'bg-sky-50 text-[#0d7fc0] border-sky-100 shadow-sm'
-                      }`}>
-                        {user.name.split(" ").map(n => n[0]).join("").toUpperCase()}
-                      </div>
-                      
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <h2 className={`text-xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-950'}`}>
-                            {user.name}
-                          </h2>
-                          <span className={`text-[10px] font-medium px-2.5 py-0.5 rounded-full font-bold border flex items-center gap-1.5 ${
-                            crmDetails.customer?.customerStatus === "ACTIVE" || !crmDetails.customer
-                              ? isDark ? "bg-emerald-950/40 text-emerald-400 border-emerald-500/20" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : isDark ? "bg-slate-800 text-slate-400 border-slate-700" : "bg-slate-100 text-slate-500 border-slate-200"
-                          }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${
-                              crmDetails.customer?.customerStatus === "ACTIVE" || !crmDetails.customer ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
-                            }`} />
-                            {crmDetails.customer?.customerStatus || "Active Account"}
-                          </span>
-                        </div>
-                        {crmDetails.customer?.companyName && (
-                          <div className={`flex items-center gap-1.5 text-xs font-semibold ${isDark ? 'text-[#38b1f7]' : 'text-[#0d7fc0]'}`}>
-                            <Building className="w-3.5 h-3.5" />
-                            <span>{crmDetails.customer.companyName}</span>
-                          </div>
-                        )}
-                        <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          Role: <span className="font-bold text-slate-300 capitalize">{user.role.toLowerCase().replace('_', ' ')}</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="text-left md:text-right text-xs space-y-1 text-slate-400">
-                      <div className="flex items-center md:justify-end gap-1.5 text-emerald-400 font-semibold text-[11px]">
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Verified Account</span>
-                      </div>
-                      <div>Member Since: <span className={isDark ? 'text-slate-200' : 'text-slate-700'}>{formatJoinedDate(user.createdAt)}</span></div>
-                    </div>
-                  </div>
-
-                  <hr className={`my-6 ${isDark ? 'border-white/[0.05]' : 'border-slate-100'}`} />
-
-                  {/* Metadata Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-xs relative z-10">
-                    <div className="space-y-1">
-                      <span className={`block text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Primary Email</span>
-                      <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{user.email}</span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <span className={`block text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Secondary Email</span>
-                      <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                        {crmDetails.customer?.secondaryEmail || <span className="text-slate-500 italic">None Provided</span>}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <span className={`block text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Primary Phone</span>
-                      <span className={`font-semibold flex items-center gap-1.5 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                        {crmDetails.customer?.primaryPhone ? (
-                          <>
-                            <Phone className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{crmDetails.customer.primaryPhone}</span>
-                          </>
-                        ) : (
-                          <span className="text-slate-500 italic">None Provided</span>
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <span className={`block text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Company / Organization</span>
-                      <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                        {crmDetails.customer?.companyName || <span className="text-slate-500 italic">Individual Account</span>}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. KPIs Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {/* Card 1: Support Plan SLA */}
-                  <div className={`p-5 border rounded-2xl flex flex-col justify-between min-h-[160px] transition-all duration-300 ${
-                    isDark ? 'bg-[#0F172A]/45 border-white/[0.04]' : 'bg-white border-slate-200/80 shadow-sm'
-                  }`}>
-                    <div>
-                      <div className="flex justify-between items-center mb-3">
-                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Subscription</h3>
-                        <span className={`text-[9px] font-mono px-2 py-0.5 rounded border ${
-                          crmDetails.subscriptions.length > 0
-                            ? isDark ? "bg-emerald-950/40 text-[#12B76A] border-emerald-500/20" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : isDark ? "bg-slate-800 text-slate-400 border-slate-700" : "bg-slate-50 text-slate-400 border-slate-200"
-                        }`}>
-                          {crmDetails.subscriptions.length > 0 ? "Subscribed" : "No Active Plan"}
-                        </span>
-                      </div>
-                      
-                      {crmDetails.subscriptions.length > 0 ? (
-                        <div className="space-y-1">
-                          <p className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {crmDetails.subscriptions[0].planName}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            Status: <span className="capitalize font-semibold text-emerald-500">{crmDetails.subscriptions[0].status.toLowerCase()}</span>
-                          </p>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-slate-400 italic">No active subscriptions registered.</p>
-                      )}
-                    </div>
-                    
-                    {crmDetails.subscriptions.length > 0 && (
-                      <div className={`text-[10px] font-mono pt-3 border-t text-slate-400 flex justify-between ${
-                        isDark ? 'border-white/[0.03]' : 'border-slate-100'
-                      }`}>
-                        <span>Start: {new Date(crmDetails.subscriptions[0].startDate).toLocaleDateString()}</span>
-                        {crmDetails.subscriptions[0].endDate && (
-                          <span>End: {new Date(crmDetails.subscriptions[0].endDate).toLocaleDateString()}</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card 2: Support Credits */}
-                  <div className={`p-5 border rounded-2xl flex flex-col justify-between min-h-[160px] transition-all duration-300 ${
-                    isDark ? 'bg-[#0F172A]/45 border-white/[0.04]' : 'bg-white border-slate-200/80 shadow-sm'
-                  }`}>
-                    <div>
-                      <div className="flex justify-between items-center mb-3">
-                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Support Credits Balance</h3>
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                          credits && credits.remainingHours > 0
-                            ? isDark ? "bg-emerald-950/40 text-[#12B76A] border-emerald-500/20" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : isDark ? "bg-red-950/40 text-red-400 border-red-500/20" : "bg-red-50 text-red-700 border-red-200"
-                        }`}>
-                          {credits ? `${credits.remainingHours} hrs left` : "0 hrs left"}
-                        </span>
-                      </div>
-                      
-                      {credits && credits.allocatedHours > 0 ? (
-                        <div>
-                          <div className={`w-full h-2 rounded-full overflow-hidden mb-1.5 ${
-                            isDark ? 'bg-slate-800' : 'bg-slate-100'
-                          }`}>
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#38b1f7] to-emerald-400 transition-all duration-700"
-                              style={{ width: `${Math.max(0, Math.min(100, (credits.remainingHours / credits.allocatedHours) * 100))}%` }}
-                            />
-                          </div>
-                          <div className="flex justify-between text-[9px] text-slate-400 font-mono mb-2">
-                            <span>Used: {credits.usedHours} hrs</span>
-                            <span>Total: {credits.allocatedHours} hrs</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-slate-400 italic">No credits allocated yet.</p>
-                      )}
-                    </div>
-                    
-                    <div className={`grid grid-cols-2 gap-x-2 text-[10px] pt-3 border-t text-slate-400 ${
-                      isDark ? 'border-white/[0.03]' : 'border-slate-100'
-                    }`}>
-                      <div>Remaining: <span className="font-bold text-emerald-500">{credits?.remainingHours ?? 0} hrs</span></div>
-                      <div>Billable: <span className="font-bold text-amber-500">{credits?.billableHours ?? 0} hrs</span></div>
-                    </div>
-                    {(!crmDetails?.domains || crmDetails.domains.length === 0) && (
-                      <div className={`mt-2.5 pt-2.5 border-t text-[9px] flex items-center gap-1.5 ${
-                        isDark ? 'border-white/[0.03] text-amber-400/90' : 'border-slate-100 text-amber-600'
-                      }`}>
-                        <AlertTriangle className="w-3 h-3 shrink-0 text-amber-500" />
-                        <span className="font-medium">Min billing 1/2 hour applies for external domains</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card 3: Ticket Metrics */}
-                  <div className={`p-5 border rounded-2xl flex flex-col justify-between min-h-[160px] transition-all duration-300 ${
-                    isDark ? 'bg-[#0F172A]/45 border-white/[0.04]' : 'bg-white border-slate-200/80 shadow-sm'
-                  }`}>
-                    <div>
-                      <div className="flex justify-between items-center mb-3">
-                        <h3 className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Ticket Statistics</h3>
-                        <span className={`text-[9px] font-mono px-2 py-0.5 rounded border ${
-                          isDark ? "bg-[#38b1f7]/15 text-[#5fc0f9] border-[#38b1f7]/20" : "bg-sky-50 text-[#0d7fc0] border-sky-200"
-                        }`}>
-                          Resolution {resolutionRate}%
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-3 gap-2 py-1 text-center">
-                        <div className="p-1 rounded bg-slate-100/50 dark:bg-white/[0.02]">
-                          <span className="block text-lg font-extrabold text-slate-800 dark:text-slate-200">{tickets.length}</span>
-                          <span className="text-[9px] text-slate-400 uppercase">Total</span>
-                        </div>
-                        <div className="p-1 rounded bg-amber-100/30 dark:bg-amber-950/15">
-                          <span className="block text-lg font-extrabold text-amber-500">{activeTicketsCount}</span>
-                          <span className="text-[9px] text-slate-400 uppercase font-medium">Open</span>
-                        </div>
-                        <div className="p-1 rounded bg-green-100/30 dark:bg-green-950/15">
-                          <span className="block text-lg font-extrabold text-green-500">{resolvedTicketsCount}</span>
-                          <span className="text-[9px] text-slate-400 uppercase">Resolved</span>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <p className={`text-[9.5px] leading-relaxed pt-2.5 border-t text-slate-400 ${
-                      isDark ? 'border-white/[0.03]' : 'border-slate-100'
-                    }`}>
-                      A total of {resolvedTicketsCount} solved issues out of {tickets.length} queued help requests.
-                    </p>
-                  </div>
-                </div>
-
-                {/* 3. Main Data Grid: Subscriptions with Services + Domains & Logs */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-                  
-                  {/* Left Column: Subscriptions & Included Services (2 cols) */}
-                  <div className="lg:col-span-2 space-y-6">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-                          <Shield className="w-4 h-4" />
-                        </div>
-                        <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>My Subscriptions & Services</h3>
-                      </div>
-
-                      {crmDetails.subscriptions.length > 0 ? (
-                        <div className="space-y-4">
-                          {crmDetails.subscriptions.map((sub, sIdx) => {
-                            // Map services for this subscription
-                            const subServices = (sub.services && sub.services.length > 0)
-                              ? sub.services.map(s => ({ name: s.serviceName || s.SKU, status: "ACTIVE", domainName: null }))
-                              : crmDetails.services;
-
-                            return (
-                              <div
-                                key={sub.id || sub.crmSubscriptionId || `sub-${sIdx}`}
-                                className={`p-6 border rounded-2xl transition-all duration-300 ${
-                                  isDark
-                                    ? 'bg-[#0F172A]/45 border-white/[0.05] hover:border-emerald-500/20'
-                                    : 'bg-white border-slate-200/80 shadow-sm'
-                                }`}
-                              >
-                                {/* Header of Subscription Card */}
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-white/[0.04]">
-                                  <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
-                                      isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                                    }`}>
-                                      <Shield className="w-5 h-5" />
-                                    </div>
-                                    <div>
-                                      <div className="flex items-center gap-2.5">
-                                        <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                          {sub.planName}
-                                        </h4>
-                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                                          sub.status.toUpperCase() === "ACTIVE"
-                                            ? isDark ? "bg-emerald-950/40 text-emerald-400 border-emerald-500/15" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                            : isDark ? "bg-rose-950/40 text-rose-450 border-rose-500/15" : "bg-rose-50 text-rose-700 border-rose-200"
-                                        }`}>
-                                          <span className={`w-1 h-1 rounded-full ${sub.status.toUpperCase() === "ACTIVE" ? "bg-emerald-400" : "bg-rose-450"}`} />
-                                          {sub.status.toUpperCase()}
-                                        </span>
-                                      </div>
-                                      <p className={`text-xs mt-0.5 flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                        <span>Start: {new Date(sub.startDate).toLocaleDateString()}</span>
-                                        <span>•</span>
-                                        <span>{sub.endDate ? `End: ${new Date(sub.endDate).toLocaleDateString()}` : "Ongoing / Auto-renew"}</span>
-                                      </p>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Included Services inside Subscription */}
-                                <div className="pt-4 space-y-3">
-                                  <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                                    isDark ? 'text-slate-400' : 'text-slate-500'
-                                  }`}>
-                                    <Server className="w-3.5 h-3.5 text-sky-400" />
-                                    Included Services ({subServices.length})
-                                  </span>
-
-                                  {subServices.length > 0 ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                      {subServices.map((svc, svcIdx) => (
-                                        <div
-                                          key={svc.name ? `${svc.name}-${svcIdx}` : `sub-svc-${svcIdx}`}
-                                          className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${
-                                            isDark
-                                              ? 'bg-slate-900/40 border-white/[0.04] hover:border-sky-500/30'
-                                              : 'bg-slate-50/70 border-slate-200/70 hover:border-slate-300'
-                                          }`}
-                                        >
-                                          <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                                            <Server className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                                            <div className="min-w-0">
-                                              <p className={`text-xs font-bold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                                                {svc.name}
-                                              </p>
-                                              {svc.domainName && (
-                                                <p className={`text-[10px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                                  {svc.domainName}
-                                                </p>
-                                              )}
-                                            </div>
-                                          </div>
-                                          <span className={`shrink-0 text-[9px] font-bold px-2 py-0.5 rounded-full border ${
-                                            svc.status?.toUpperCase() === "ACTIVE"
-                                              ? isDark ? "bg-emerald-950/40 text-emerald-400 border-emerald-500/20" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                              : isDark ? "bg-amber-950/40 text-amber-400 border-amber-500/20" : "bg-amber-50 text-amber-700 border-amber-200"
-                                          }`}>
-                                            {svc.status || "Active"}
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <div className="p-3 text-center text-xs text-slate-400 italic bg-slate-50/50 dark:bg-white/[0.01] rounded-xl border border-dashed dark:border-white/[0.04]">
-                                      Standard plan services enabled.
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className={`p-8 text-center rounded-2xl border ${
-                          isDark ? 'bg-[#0F172A]/40 border-white/[0.05]' : 'bg-white border-slate-200'
-                        }`}>
-                          {crmDetails.services.length > 0 ? (
-                            <div className="space-y-3">
-                              <div className="flex items-center gap-2 mb-2 justify-center">
-                                <Server className="w-4 h-4 text-sky-400" />
-                                <h4 className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Active Services</h4>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                {crmDetails.services.map((svc, svcIdx) => (
-                                  <div
-                                    key={svc.id || svc.crmServiceId || `svc-${svcIdx}`}
-                                    className={`p-3 rounded-xl border flex items-center justify-between ${
-                                      isDark ? 'bg-slate-900/40 border-white/[0.05]' : 'bg-slate-50 border-slate-200'
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                      <Server className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                                      <span className={`text-xs font-bold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                                        {svc.name}
-                                      </span>
-                                    </div>
-                                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                      {svc.status}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-2">
-                              <Shield className="w-8 h-8 text-slate-400 mx-auto opacity-50" />
-                              <p className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>No active subscriptions found</p>
-                              <p className="text-xs text-slate-400">Contact support to register a service plan.</p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right Column: Associated Domains & Credit Logs (1 col) */}
-                  <div className="space-y-6">
-                    {/* Domains Card */}
-                    <div className={`p-6 border rounded-2xl transition-all duration-300 ${
-                      isDark ? 'bg-[#0F172A]/45 border-white/[0.04]' : 'bg-white border-slate-200/80 shadow-sm'
-                    }`}>
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
-                            <Globe className="w-4 h-4" />
-                          </div>
-                          <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Associated Domains</h3>
-                        </div>
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold border ${
-                          isDark ? 'bg-indigo-950/40 text-indigo-400 border-indigo-500/20' : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                        }`}>
-                          {crmDetails.domains.length} Domain{crmDetails.domains.length !== 1 ? 's' : ''}
-                        </span>
-                      </div>
-
-                      {crmDetails.domains.length > 0 ? (
-                        <div className="space-y-2.5">
-                          {crmDetails.domains.map((dom, dIdx) => (
-                            <div key={dom.id || dom.crmDomainId || `dom-${dIdx}`} className={`p-3 rounded-xl border flex items-center justify-between transition-colors hover:border-indigo-500/30 ${
-                              isDark ? 'bg-white/[0.01] border-white/[0.05]' : 'bg-slate-50/50 border-slate-100'
-                            }`}>
-                              <div className="flex items-center gap-3 min-w-0 pr-2">
-                                <Globe className="w-4 h-4 text-indigo-400 shrink-0" />
-                                <span className={`text-xs font-bold font-mono truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                                  {dom.domainName}
-                                </span>
-                              </div>
-                              <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                                isDark ? 'bg-emerald-950/40 text-emerald-400 border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              }`}>
-                                <CheckCircle className="w-3 h-3 text-emerald-400" />
-                                Verified
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="p-6 text-center text-xs text-slate-400 italic bg-slate-50/50 dark:bg-white/[0.01] rounded-xl border border-dashed dark:border-white/[0.04]">
-                          No domains linked to this account.
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Credit Logs Card */}
-                    <div className={`p-6 border rounded-2xl transition-all duration-300 ${
-                      isDark ? 'bg-[#0F172A]/45 border-white/[0.04]' : 'bg-white border-slate-200/80 shadow-sm'
-                    }`}>
-                      <div className="flex items-center gap-2 mb-4">
-                        <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-                          <History className="w-4 h-4" />
-                        </div>
-                        <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Credit Activity</h3>
-                      </div>
-
-                      {credits?.transactions && credits.transactions.length > 0 ? (
-                        <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
-                          {credits.transactions.map((tx: any) => {
-                            const isAddition = tx.hours > 0;
-                            return (
-                              <div key={tx.id} className="relative pl-5 border-l-2 border-slate-100 dark:border-white/[0.05] pb-1">
-                                {/* Bullet indicator */}
-                                <div className={`absolute -left-[6px] top-1 w-2.5 h-2.5 rounded-full border-2 ${
-                                  isDark ? 'border-[#020617]' : 'border-white'
-                                } ${isAddition ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-amber-450'}`} />
-
-                                <div className="space-y-1">
-                                  <div className="flex items-center justify-between text-[11px]">
-                                    <span className={`font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                      {new Date(tx.createdAt).toLocaleDateString()}
-                                    </span>
-                                    <span className={`font-bold font-mono text-xs ${isAddition ? 'text-emerald-500' : 'text-amber-500'}`}>
-                                      {isAddition ? "+" : ""}{tx.hours.toFixed(1)} hrs
-                                    </span>
-                                  </div>
-                                  <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                                    {tx.description}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="p-6 text-center text-xs text-slate-400 italic bg-slate-50/50 dark:bg-white/[0.01] rounded-xl border border-dashed dark:border-white/[0.04]">
-                          No credit transactions found.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                </div>
-              </div>
+              <CustomerProfileView
+                user={user}
+                crmDetails={crmDetails}
+                loadingCrm={loadingCrm}
+                credits={credits}
+                totalTickets={tickets.length}
+                openTickets={activeTicketsCount}
+                resolvedTickets={resolvedTicketsCount}
+                resolutionRate={resolutionRate}
+                isDark={isDark}
+                formatJoinedDate={formatJoinedDate}
+                onCopyDomain={(domainName) => toast.success(`Copied ${domainName} to clipboard`)}
+              />
             )}
 
             {activeTab === "tickets" && (() => {
@@ -2706,147 +2240,193 @@ export default function CustomerDashboard() {
             )}
 
             {activeTab === "settings" && (
-              <div className="grid md:grid-cols-3 gap-6 items-start">
-                {/* Edit Form */}
-                <div className={`p-6 border rounded-2xl md:col-span-2 transition-all ${
-                  isDark ? 'glass-card bg-[#0F172A]/45 border-white/[0.06]' : 'bg-white border-slate-200/80 shadow-sm'
+              <div className="space-y-6 max-w-5xl">
+                {/* Profile Summary Banner */}
+                <div className={`p-5 sm:p-6 border rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+                  isDark ? 'bg-[#0F172A]/60 border-white/[0.06]' : 'bg-white border-slate-200/80 shadow-sm'
                 }`}>
-                  <h3 className={`text-md font-bold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    Account Profile Settings
-                  </h3>
-                  
-                  <form onSubmit={handleUpdateProfile} className="space-y-4">
-                    {/* Name */}
-                    <div className="space-y-1.5">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Full Name</label>
-                      <input
-                        type="text"
-                        required
-                        className={`text-sm h-[44px] rounded-xl outline-none focus:ring-1 transition-all duration-200 px-4 w-full ${
-                          isDark
-                            ? "bg-slate-950/60 border border-white/5 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-[#F8FAFC]"
-                            : "bg-white border border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-slate-900"
-                        }`}
-                        value={settingsForm.name}
-                        onChange={(e) => setSettingsForm(prev => ({ ...prev, name: e.target.value }))}
-                        disabled={submittingSettings}
-                      />
+                  <div className="flex items-center gap-4">
+                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-extrabold shrink-0 ${
+                      isDark ? 'bg-[#38b1f7]/15 text-[#5fc0f9] border border-[#38b1f7]/25' : 'bg-sky-50 text-[#0c7fc0] border border-sky-200'
+                    }`}>
+                      {user?.name?.split(" ").map(n => n[0]).join("").toUpperCase() || "U"}
                     </div>
-
-                    {/* Email */}
-                    <div className="space-y-1.5">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Email Address (Read Only)</label>
-                      <input
-                        type="email"
-                        disabled
-                        className={`text-sm h-[44px] rounded-xl outline-none px-4 w-full opacity-65 cursor-not-allowed ${
-                          isDark
-                            ? "bg-slate-950/40 border border-white/5 text-[#CBD5E1]"
-                            : "bg-slate-100 border border-slate-200 text-slate-500"
-                        }`}
-                        value={user?.email || ""}
-                      />
-                    </div>
-
-                    {/* New Password */}
-                    <div className="space-y-1.5">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>New Password (Optional)</label>
-                      <input
-                        type="password"
-                        placeholder="Leave blank to keep current password"
-                        className={`text-sm h-[44px] rounded-xl outline-none focus:ring-1 transition-all duration-200 px-4 w-full ${
-                          isDark
-                            ? "bg-slate-950/60 border border-white/5 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-[#F8FAFC]"
-                            : "bg-white border border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-slate-900"
-                        }`}
-                        value={settingsForm.password}
-                        onChange={(e) => setSettingsForm(prev => ({ ...prev, password: e.target.value }))}
-                        disabled={submittingSettings}
-                      />
-                    </div>
-
-                    {/* Confirm Password */}
-                    <div className="space-y-1.5">
-                      <label className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Confirm Password</label>
-                      <input
-                        type="password"
-                        placeholder="Verify your new password"
-                        className={`text-sm h-[44px] rounded-xl outline-none focus:ring-1 transition-all duration-200 px-4 w-full ${
-                          isDark
-                            ? "bg-slate-950/60 border border-white/5 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-[#F8FAFC]"
-                            : "bg-white border border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] focus:ring-[#38b1f7] text-slate-900"
-                        }`}
-                        value={settingsForm.confirmPassword}
-                        onChange={(e) => setSettingsForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                        disabled={submittingSettings}
-                      />
-                    </div>
-
-                    <div className="pt-2">
-                      <button
-                        type="submit"
-                        disabled={submittingSettings}
-                        className="btn-cyber flex items-center space-x-2"
-                      >
-                        {submittingSettings ? (
-                          <>
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>Saving Settings...</span>
-                          </>
-                        ) : (
-                          <span>Save Settings</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className={`text-base font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {user?.name}
+                        </h3>
+                        {user?.emailVerified && (
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                            isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          }`}>
+                            <CheckCircle className="w-3 h-3" />
+                            Verified
+                          </span>
                         )}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-
-                {/* Right Metadata Details panel */}
-                <div className={`p-6 border rounded-2xl md:col-span-1 space-y-6 transition-all ${
-                  isDark ? 'glass-card bg-[#0F172A]/45 border-white/[0.06]' : 'bg-white border-slate-200/80 shadow-sm'
-                }`}>
-                  <div>
-                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      Profile Metadata
-                    </h4>
-                    <div className="space-y-3 text-xs font-mono">
-                      <div className="flex justify-between border-b pb-2 dark:border-white/[0.03] border-slate-150">
-                        <span className="text-slate-400">User Role:</span>
-                        <span className="text-emerald-500 font-bold">{user?.role}</span>
                       </div>
-                      <div className="flex justify-between border-b pb-2 dark:border-white/[0.03] border-slate-150">
-                        <span className="text-slate-400">Joined On:</span>
-                        <span className={isDark ? "text-slate-200" : "text-slate-700"}>{user ? new Date(user.createdAt).toLocaleDateString() : ""}</span>
-                      </div>
-                      <div className="flex justify-between border-b pb-2 dark:border-white/[0.03] border-slate-150">
-                        <span className="text-slate-400">Verified:</span>
-                        <span className={user?.emailVerified ? "text-emerald-500 font-bold" : "text-amber-500 font-bold"}>
-                          {user?.emailVerified ? "Yes" : "No"}
-                        </span>
-                      </div>
-                      <div className="flex justify-between flex-wrap gap-2 pt-1">
-                        <span className="text-slate-400">Account ID:</span>
-                        <span className="text-[9px] text-slate-500 break-all">{user?.id}</span>
-                      </div>
+                      <p className={`text-xs truncate mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {user?.email}
+                      </p>
                     </div>
                   </div>
+                  <div className="flex items-center gap-2 self-start sm:self-center">
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all ${
+                        isDark
+                          ? 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
+                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-500" />}
+                      <span>{isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}</span>
+                    </button>
+                  </div>
+                </div>
 
-                  <div>
-                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      Preferences
-                    </h4>
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs text-slate-400">Dark Theme:</span>
-                      <button
-                        onClick={toggleTheme}
-                        className={`text-xs font-semibold px-3 py-1 border rounded-lg transition-all ${
-                          isDark 
-                            ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/50' 
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {isDark ? "Enabled" : "Disabled"}
-                      </button>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                  {/* Edit Form */}
+                  <div className={`p-6 border rounded-2xl lg:col-span-2 transition-all ${
+                    isDark ? 'bg-[#0F172A]/60 border-white/[0.06]' : 'bg-white border-slate-200/80 shadow-sm'
+                  }`}>
+                    <div className="mb-5 pb-4 border-b border-slate-100 dark:border-white/[0.06]">
+                      <h3 className={`text-sm font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        Personal Information &amp; Password
+                      </h3>
+                      <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Update your display name or change your account password.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleUpdateProfile} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {/* Name */}
+                        <div className="space-y-1.5">
+                          <label className={`block text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            Full Name
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            className={`text-xs h-10 rounded-xl outline-none focus:ring-2 transition-all px-3.5 w-full ${
+                              isDark
+                                ? "bg-slate-900/70 border border-white/10 focus:border-[#38b1f7] focus:ring-[#38b1f7]/20 text-white"
+                                : "bg-white border border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] focus:ring-[#38b1f7]/15 text-slate-900"
+                            }`}
+                            value={settingsForm.name}
+                            onChange={(e) => setSettingsForm(prev => ({ ...prev, name: e.target.value }))}
+                            disabled={submittingSettings}
+                          />
+                        </div>
+
+                        {/* Email */}
+                        <div className="space-y-1.5">
+                          <label className={`block text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            Email Address
+                          </label>
+                          <input
+                            type="email"
+                            disabled
+                            className={`text-xs h-10 rounded-xl outline-none px-3.5 w-full opacity-70 cursor-not-allowed ${
+                              isDark
+                                ? "bg-slate-900/40 border border-white/[0.06] text-slate-400"
+                                : "bg-slate-100 border border-slate-200 text-slate-500"
+                            }`}
+                            value={user?.email || ""}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                        {/* New Password */}
+                        <div className="space-y-1.5">
+                          <label className={`block text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            New Password <span className={`font-normal ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>(Optional)</span>
+                          </label>
+                          <input
+                            type="password"
+                            placeholder="Leave blank to keep current"
+                            className={`text-xs h-10 rounded-xl outline-none focus:ring-2 transition-all px-3.5 w-full ${
+                              isDark
+                                ? "bg-slate-900/70 border border-white/10 focus:border-[#38b1f7] focus:ring-[#38b1f7]/20 text-white placeholder:text-slate-500"
+                                : "bg-white border border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] focus:ring-[#38b1f7]/15 text-slate-900 placeholder:text-slate-400"
+                            }`}
+                            value={settingsForm.password}
+                            onChange={(e) => setSettingsForm(prev => ({ ...prev, password: e.target.value }))}
+                            disabled={submittingSettings}
+                          />
+                        </div>
+
+                        {/* Confirm Password */}
+                        <div className="space-y-1.5">
+                          <label className={`block text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            Confirm New Password
+                          </label>
+                          <input
+                            type="password"
+                            placeholder="Re-enter new password"
+                            className={`text-xs h-10 rounded-xl outline-none focus:ring-2 transition-all px-3.5 w-full ${
+                              isDark
+                                ? "bg-slate-900/70 border border-white/10 focus:border-[#38b1f7] focus:ring-[#38b1f7]/20 text-white placeholder:text-slate-500"
+                                : "bg-white border border-slate-200 hover:border-slate-300 focus:border-[#38b1f7] focus:ring-[#38b1f7]/15 text-slate-900 placeholder:text-slate-400"
+                            }`}
+                            value={settingsForm.confirmPassword}
+                            onChange={(e) => setSettingsForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                            disabled={submittingSettings}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-3 flex items-center justify-between gap-3 border-t border-slate-100 dark:border-white/[0.06]">
+                        <p className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                          Need to change your email? Contact our support team.
+                        </p>
+                        <button
+                          type="submit"
+                          disabled={submittingSettings}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38b1f7] hover:bg-[#1a9de8] text-white text-xs font-bold shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                        >
+                          {submittingSettings ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>Saving...</span>
+                            </>
+                          ) : (
+                            <span>Save Changes</span>
+                          )}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  {/* Right Account Details panel */}
+                  <div className={`p-6 border rounded-2xl lg:col-span-1 space-y-5 transition-all ${
+                    isDark ? 'bg-[#0F172A]/60 border-white/[0.06]' : 'bg-white border-slate-200/80 shadow-sm'
+                  }`}>
+                    <div>
+                      <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Account Details
+                      </h4>
+                      <div className="space-y-3 text-xs">
+                        <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.05]">
+                          <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Account Type</span>
+                          <span className="font-semibold text-emerald-500">Customer</span>
+                        </div>
+                        <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.05]">
+                          <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Member Since</span>
+                          <span className={`font-medium ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                            {user ? new Date(user.createdAt).toLocaleDateString() : ""}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Email Verified</span>
+                          <span className={`font-semibold ${user?.emailVerified ? "text-emerald-500" : "text-amber-500"}`}>
+                            {user?.emailVerified ? "Yes" : "Pending"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>

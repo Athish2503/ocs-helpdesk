@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
 import {
   Shield,
   ShieldCheck,
@@ -81,8 +82,8 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "kb",
-    name: "Knowledge Base",
-    desc: "Documentation and article publishing",
+    name: "Help Articles",
+    desc: "Writing and publishing help guides",
     icon: BookOpen,
     badgeBgLight: "bg-purple-50 border-purple-200",
     badgeBgDark: "bg-purple-500/10 border-purple-500/20",
@@ -91,8 +92,8 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "sla",
-    name: "SLA & Metrics",
-    desc: "Service level targets and analytics",
+    name: "Response Targets",
+    desc: "Reply and resolution time goals",
     icon: BarChart2,
     badgeBgLight: "bg-amber-50 border-amber-200",
     badgeBgDark: "bg-amber-500/10 border-amber-500/20",
@@ -101,8 +102,8 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "routing",
-    name: "Categories & Rules",
-    desc: "Classification and routing automation",
+    name: "Categories & Auto-Assign",
+    desc: "Ticket categories and automatic assignment",
     icon: Settings,
     badgeBgLight: "bg-emerald-50 border-emerald-200",
     badgeBgDark: "bg-emerald-500/10 border-emerald-500/20",
@@ -111,8 +112,8 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "credits",
-    name: "Credits & Billing",
-    desc: "Client support balance management",
+    name: "Support Hours",
+    desc: "Customer support hour balances",
     icon: Coins,
     badgeBgLight: "bg-cyan-50 border-cyan-200",
     badgeBgDark: "bg-cyan-500/10 border-cyan-500/20",
@@ -121,8 +122,8 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
   },
   {
     id: "admin",
-    name: "Staff & Governance",
-    desc: "Teams, permissions, and security",
+    name: "Staff & Access",
+    desc: "Teams, staff accounts, and roles",
     icon: ShieldCheck,
     badgeBgLight: "bg-rose-50 border-rose-200",
     badgeBgDark: "bg-rose-500/10 border-rose-500/20",
@@ -347,49 +348,43 @@ export default function RolePermissionsManager({
             </div>
             <div>
               <h2 className={`text-lg font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
-                Role Access Control & Permissions
+                Access &amp; Roles
               </h2>
               <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                Manage system role permissions, staff security boundaries, and custom role matrix dynamically.
+                Control what each staff role can view and manage, or create custom roles.
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* View Mode Toggle Switch */}
-          <div className={`flex items-center p-1 rounded-xl border ${isDark ? "bg-[#0c1525] border-white/10" : "bg-slate-100 border-slate-200"}`}>
-            <button
-              onClick={() => setViewMode("matrix")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === "matrix"
-                  ? isDark
-                    ? "bg-[#38b1f7] text-white shadow-sm"
-                    : "bg-white text-slate-900 shadow-sm"
-                  : isDark
-                  ? "text-slate-400 hover:text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Grid className="w-3.5 h-3.5" />
-              Matrix View
-            </button>
-            <button
-              onClick={() => setViewMode("inspector")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === "inspector"
-                  ? isDark
-                    ? "bg-[#38b1f7] text-white shadow-sm"
-                    : "bg-white text-slate-900 shadow-sm"
-                  : isDark
-                  ? "text-slate-400 hover:text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Sliders className="w-3.5 h-3.5" />
-              Role Inspector
-            </button>
-          </div>
+          {/* Radix UI Tabs View Mode Switch */}
+          <Tabs.Root value={viewMode} onValueChange={(v) => setViewMode(v as "matrix" | "inspector")}>
+            <Tabs.List className={`flex items-center p-1 rounded-xl border ${isDark ? "bg-[#0c1525] border-white/10" : "bg-slate-100 border-slate-200"}`}>
+              <Tabs.Trigger
+                value="matrix"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all outline-none cursor-pointer ${
+                  isDark
+                    ? "text-slate-400 hover:text-white data-[state=active]:bg-[#38b1f7] data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                }`}
+              >
+                <Grid className="w-3.5 h-3.5" />
+                Matrix View
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="inspector"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all outline-none cursor-pointer ${
+                  isDark
+                    ? "text-slate-400 hover:text-white data-[state=active]:bg-[#38b1f7] data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                Role Inspector
+              </Tabs.Trigger>
+            </Tabs.List>
+          </Tabs.Root>
 
           {/* Add Custom Role Button */}
           <button
