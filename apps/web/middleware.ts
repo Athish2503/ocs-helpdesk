@@ -83,7 +83,7 @@ export async function middleware(request: NextRequest) {
   const isAdminRoute = pathname.startsWith("/admin") && pathname !== "/admin/login";
   const isAdminAuthRoute = pathname === "/admin/login";
   const isCustomerRoute = pathname.startsWith("/customer");
-  const isAuthRoute = pathname === "/login" || pathname === "/register";
+  const isAuthRoute = pathname === "/" || pathname === "/login" || pathname === "/register";
 
   const isStaffRole = (role: string | null) =>
     role !== null && role !== "CUSTOMER";
@@ -145,6 +145,7 @@ export async function middleware(request: NextRequest) {
 // Matching paths to avoid running middleware on static files or API endpoints
 export const config = {
   matcher: [
+    "/",
     "/admin/:path*",
     "/customer/:path*",
     "/login",
