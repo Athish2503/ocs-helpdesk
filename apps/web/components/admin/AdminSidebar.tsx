@@ -6,8 +6,8 @@ import OcsLogo from "../OcsLogo";
 import {
   LayoutDashboard,
   Ticket,
-  Users,
-  Layers,
+  Building2,
+  UsersRound,
   BookOpen,
   ShieldCheck,
   ChevronLeft,
@@ -45,12 +45,11 @@ interface AdminSidebarProps {
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, href: "/admin/dashboard?tab=overview" },
   { id: "tickets", label: "Tickets", icon: Ticket, href: "/admin/dashboard?tab=tickets" },
-  { id: "teams", label: "Teams", icon: Layers, href: "/admin/dashboard?tab=teams" },
 ];
 
 const ADMIN_NAV_ITEMS = [
-  { id: "clients", label: "Customers", icon: Users, href: "/admin/dashboard?tab=clients" },
-  { id: "admins", label: "Staff", icon: UserCog, href: "/admin/dashboard?tab=admins" },
+  { id: "clients", label: "Customers", icon: Building2, href: "/admin/dashboard?tab=clients" },
+  { id: "admins", label: "Staff & Teams", icon: UsersRound, href: "/admin/dashboard?tab=admins" },
   { id: "routing", label: "Categories & Auto-Assign", icon: Settings, href: "/admin/dashboard?tab=routing" },
   { id: "permissions", label: "Access & Roles", icon: ShieldCheck, href: "/admin/dashboard?tab=permissions" },
   { id: "credits", label: "Support Hours", icon: Clock, href: "/admin/dashboard?tab=credits" },
@@ -110,6 +109,7 @@ export default function AdminSidebar({
 
   const isActive = (id: string) => {
     if (id === "kb") return activeTab === "kb" || (typeof window !== "undefined" && window.location.pathname.includes("/kb"));
+    if (id === "admins") return activeTab === "admins" || activeTab === "teams";
     return activeTab === id;
   };
 
@@ -117,7 +117,7 @@ export default function AdminSidebar({
     if (user.role === "ADMIN") return true;
     if (!user.permissions) return false;
     if (itemId === "clients") return user.permissions.includes("view_tickets") || user.permissions.includes("manage_staff");
-    if (itemId === "admins") return user.permissions.includes("manage_staff");
+    if (itemId === "admins") return user.permissions.includes("manage_staff") || user.permissions.includes("manage_teams");
     if (itemId === "routing") return user.permissions.includes("manage_categories_rules");
     if (itemId === "permissions") return user.permissions.includes("manage_permissions");
     if (itemId === "credits") return user.permissions.includes("adjust_credits");

@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Ticket,
   Users,
+  UsersRound,
   Layers,
   BookOpen,
   Plus,
@@ -60,6 +61,9 @@ import AdminShell, { AdminShellSkeleton } from "../../../components/admin/AdminS
 import Loader from "../../../components/Loader";
 import RolePermissionsManager from "../../../components/admin/RolePermissionsManager";
 import AdminCreateTicketModal from "../../../components/admin/AdminCreateTicketModal";
+import ComboboxSelect from "../../../components/ui/SearchableSelect";
+import AppSelect from "../../../components/ui/AppSelect";
+import * as Tabs from "@radix-ui/react-tabs";
 
 // ── Types ──────────────────────────────────────────────────────────
 interface Category { 
@@ -377,6 +381,9 @@ export default function AdminDashboard() {
   const [userFormPhone, setUserFormPhone] = useState("");
   const [userFormCrmId, setUserFormCrmId] = useState("");
   const [userSearch, setUserSearch] = useState("");
+  const [staffRoleFilter, setStaffRoleFilter] = useState("ALL");
+  const [staffStatusFilter, setStaffStatusFilter] = useState("ALL");
+  const [teamSearch, setTeamSearch] = useState("");
 
   // KB state
   const [kbEditing, setKbEditing] = useState(false);
@@ -424,6 +431,8 @@ export default function AdminDashboard() {
   // SLA Policies state
   const [slaPolicies, setSlaPolicies] = useState<SlaPolicy[]>([]);
   const [slaSubTab, setSlaSubTab] = useState<"policies" | "metrics">("policies");
+  const [routingSubTab, setRoutingSubTab] = useState<"categories" | "rules">("categories");
+  const [ruleDrafts, setRuleDrafts] = useState<Record<string, { assigneeId: string; teamId: string; secondaryAssigneeId: string }>>({});
   const [showSlaModal, setShowSlaModal] = useState(false);
   const [editingSlaPolicy, setEditingSlaPolicy] = useState<SlaPolicy | null>(null);
   const [slaFormName, setSlaFormName] = useState("");
@@ -1470,9 +1479,9 @@ export default function AdminDashboard() {
   const tabTitles: Record<string, { title: string; description: string }> = {
     overview: { title: "Overview", description: "Summary & quick actions" },
     tickets: { title: "Tickets", description: "View and reply to customer requests" },
-    teams: { title: "Teams", description: "Group staff members into support teams" },
+    teams: { title: "Staff & Teams", description: "Manage staff members, roles, and support teams" },
     clients: { title: "Customers", description: "Customer accounts, plans, and domains" },
-    admins: { title: "Staff", description: "Staff accounts and access levels" },
+    admins: { title: "Staff & Teams", description: "Manage staff members, roles, and support teams" },
     kb: { title: "Help Articles", description: "Self-service guides & documentation" },
     routing: { title: "Categories & Auto-Assign", description: "Manage ticket categories and automatic team assignment" },
     permissions: { title: "Access & Roles", description: "Control what each staff role can do" },
@@ -2507,144 +2516,484 @@ export default function AdminDashboard() {
         )}
 
         {/* ══════════════════════════════════════════════════════════
-            TAB: TEAMS
+            TAB: STAFF & TEAMS (UNIFIED RADIX TABS)
         ══════════════════════════════════════════════════════════ */}
-        {activeTab === "teams" && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Support Teams</h2>
-                <p className={`text-sm mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Organize agents and route tickets by team.</p>
-              </div>
-              <button onClick={() => setShowCreateTeam(true)} className="admin-btn admin-btn-primary">
-                <Plus className="w-4 h-4" />
-                New Team
-              </button>
-            </div>
+        {(activeTab === "teams" || activeTab === "admins") && (() => {
+          const staffMembers = users.filter(u => u.role !== "CUSTOMER");
+          const filteredStaff = staffMembers.filter(u => {
+            if (staffRoleFilter !== "ALL" && u.role !== staffRoleFilter) return false;
+            if (staffStatusFilter === "ACTIVE" && !u.isActive) return false;
+            if (staffStatusFilter === "DISABLED" && u.isActive) return false;
+            if (userSearch.trim()) {
+              const q = userSearch.toLowerCase();
+              if (!u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) return false;
+            }
+            return true;
+          });
+          const filteredTeams = teams.filter(t => {
+            if (!teamSearch.trim()) return true;
+            const q = teamSearch.toLowerCase();
+            return t.name.toLowerCase().includes(q) || (t.description || "").toLowerCase().includes(q);
+          });
+          const currentSubTab = activeTab === "teams" ? "teams" : "staff";
 
-            {/* ── Create Team Modal ─────────────────────────────── */}
-            {showCreateTeam && (
-              <TeamModal
-                title="Create New Team"
-                subtitle="Set up a team to group agents and route tickets"
-                isDark={isDark}
-                name={newTeamName}
-                onNameChange={setNewTeamName}
-                description={newTeamDesc}
-                onDescriptionChange={setNewTeamDesc}
-                selectedMemberIds={newTeamMembers}
-                onMembersChange={setNewTeamMembers}
-                agents={agents}
-                onClose={() => { setShowCreateTeam(false); setNewTeamName(""); setNewTeamDesc(""); setNewTeamMembers([]); }}
-                onSubmit={handleCreateTeam}
-                submitLabel="Create Team"
-                submitting={submittingTeam}
-              />
-            )}
+          return (
+            <Tabs.Root
+              value={currentSubTab}
+              onValueChange={(val) => setActiveTab(val === "teams" ? "teams" : "admins")}
+              className="space-y-5"
+            >
+              {/* Header + Radix Tabs.List */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className={`text-lg font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                    Staff &amp; Teams
+                  </h2>
+                  <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    Manage support staff, roles, and team groups in one place.
+                  </p>
+                </div>
 
-            {/* ── Edit Team Modal ───────────────────────────────── */}
-            {showEditTeam && selectedTeam && (
-              <TeamModal
-                title="Edit Team"
-                subtitle={`Editing: ${selectedTeam.name}`}
-                isDark={isDark}
-                name={editTeamName}
-                onNameChange={setEditTeamName}
-                description={editTeamDesc}
-                onDescriptionChange={setEditTeamDesc}
-                selectedMemberIds={editTeamMembers}
-                onMembersChange={setEditTeamMembers}
-                agents={agents}
-                onClose={() => { setShowEditTeam(false); setSelectedTeam(null); }}
-                onSubmit={handleEditTeam}
-                submitLabel="Save Changes"
-                submitting={submittingTeam}
-              />
-            )}
-
-            {/* ── Teams Grid ────────────────────────────────────── */}
-            {teams.length === 0 ? (
-              <div className={`admin-card ${isDark ? "admin-dark" : ""}`}>
-                <EmptyState icon={<Layers className="w-10 h-10" />} title="No teams yet" description="Create your first team to group agents and route support tickets efficiently." isDark={isDark} />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {teams.map(t => (
-                  <div
-                    key={t.id}
-                    className={`admin-card admin-card-hover flex flex-col ${isDark ? "admin-dark" : ""}`}
+                <Tabs.List
+                  aria-label="Staff and Teams sections"
+                  className={`inline-flex p-1 rounded-xl border self-start ${
+                    isDark ? "bg-slate-900/80 border-white/[0.06]" : "bg-slate-100 border-slate-200"
+                  }`}
+                >
+                  {user.role === "ADMIN" && (
+                    <Tabs.Trigger
+                      value="staff"
+                      className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 outline-none cursor-pointer ${
+                        isDark
+                          ? "text-slate-400 hover:text-white data-[state=active]:bg-[#38b1f7] data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                          : "text-slate-600 hover:text-slate-900 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                      }`}
+                    >
+                      <User className="w-3.5 h-3.5" />
+                      <span>Staff ({staffMembers.length})</span>
+                    </Tabs.Trigger>
+                  )}
+                  <Tabs.Trigger
+                    value="teams"
+                    className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 outline-none cursor-pointer ${
+                      isDark
+                        ? "text-slate-400 hover:text-white data-[state=active]:bg-[#38b1f7] data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+                    }`}
                   >
-                    {/* Card header */}
-                    <div className={`flex items-start justify-between px-5 pt-5 pb-4 border-b ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
-                      <div className="min-w-0 flex-1 mr-3">
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${isDark ? "bg-[#38b1f7]/12 text-[#5fc0f9]" : "bg-[#38b1f7]/10 text-[#0d7fc0]"}`}>
-                            <Layers className="w-4 h-4" />
-                          </div>
-                          <h3 className={`text-sm font-semibold truncate ${isDark ? "text-white" : "text-slate-900"}`}>{t.name}</h3>
-                        </div>
-                        <p className={`text-xs pl-10 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
-                          {t.members.length} member{t.members.length !== 1 ? "s" : ""} · {t._count?.tickets ?? 0} tickets
-                        </p>
+                    <UsersRound className="w-3.5 h-3.5" />
+                    <span>Teams ({teams.length})</span>
+                  </Tabs.Trigger>
+                </Tabs.List>
+              </div>
+
+              {/* Summary KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className={`admin-card p-4 flex items-center justify-between ${isDark ? "admin-dark" : ""}`}>
+                  <div>
+                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Total Staff</p>
+                    <p className={`text-2xl font-bold mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>{staffMembers.length}</p>
+                    <p className={`text-[11px] mt-0.5 ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+                      {staffMembers.filter(u => u.isActive).length} active
+                    </p>
+                  </div>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isDark ? "bg-[#38b1f7]/12 text-[#38b1f7]" : "bg-sky-50 text-sky-600"}`}>
+                    <User className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className={`admin-card p-4 flex items-center justify-between ${isDark ? "admin-dark" : ""}`}>
+                  <div>
+                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Administrators</p>
+                    <p className={`text-2xl font-bold mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>
+                      {staffMembers.filter(u => u.role === "ADMIN").length}
+                    </p>
+                    <p className={`text-[11px] mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      Full access accounts
+                    </p>
+                  </div>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isDark ? "bg-violet-500/12 text-violet-400" : "bg-violet-50 text-violet-600"}`}>
+                    <Shield className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className={`admin-card p-4 flex items-center justify-between ${isDark ? "admin-dark" : ""}`}>
+                  <div>
+                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>Support Teams</p>
+                    <p className={`text-2xl font-bold mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>{teams.length}</p>
+                    <p className={`text-[11px] mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      {teams.reduce((sum, t) => sum + t.members.length, 0)} team memberships
+                    </p>
+                  </div>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isDark ? "bg-emerald-500/12 text-emerald-400" : "bg-emerald-50 text-emerald-600"}`}>
+                    <UsersRound className="w-5 h-5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* ── TAB 1: STAFF MEMBERS ── */}
+              {user.role === "ADMIN" && (
+                <Tabs.Content value="staff" className="space-y-4 outline-none">
+                  {/* Toolbar with Radix AppSelect filters */}
+                  <div className={`admin-card p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 ${isDark ? "admin-dark" : ""}`}>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                      <div className="relative flex-1 max-w-xs">
+                        <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
+                        <input
+                          type="text"
+                          value={userSearch}
+                          onChange={e => setUserSearch(e.target.value)}
+                          placeholder="Search staff by name or email..."
+                          className={`admin-input ${isDark ? "admin-dark" : ""} w-full text-xs`}
+                          style={{ height: 36, paddingLeft: "2.25rem" }}
+                        />
                       </div>
-                      {user.role === "ADMIN" && (
-                        <div className="flex gap-1 shrink-0">
-                          <button
-                            onClick={() => handleEditTeamClick(t)}
-                            className={`p-1.5 rounded-lg transition-colors ${isDark ? "text-slate-500 hover:text-[#5fc0f9] hover:bg-white/[0.05]" : "text-slate-400 hover:text-[#0d7fc0] hover:bg-blue-50"}`}
-                            title="Edit team"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTeam(t.id)}
-                            disabled={busyAction === `delete-team-${t.id}`}
-                            className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${isDark ? "text-slate-500 hover:text-red-400 hover:bg-red-950/20" : "text-slate-400 hover:text-red-500 hover:bg-red-50"}`}
-                            title="Delete team"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
+                      <div className="w-full sm:w-44">
+                        <AppSelect
+                          value={staffRoleFilter}
+                          onChange={setStaffRoleFilter}
+                          isDark={isDark}
+                          options={[
+                            { value: "ALL", label: "All Roles" },
+                            ...Array.from(new Set(["ADMIN", "SUPPORT_L1", "SUPPORT_L2", "BILLING", "AGENT", ...rolePermissions.map(r => r.role)])).map(r => ({
+                              value: r,
+                              label: r,
+                            })),
+                          ]}
+                        />
+                      </div>
+                      <div className="w-full sm:w-40">
+                        <AppSelect
+                          value={staffStatusFilter}
+                          onChange={setStaffStatusFilter}
+                          isDark={isDark}
+                          options={[
+                            { value: "ALL", label: "All Statuses" },
+                            { value: "ACTIVE", label: "Active" },
+                            { value: "DISABLED", label: "Disabled" },
+                          ]}
+                        />
+                      </div>
                     </div>
 
-                    {/* Description */}
-                    <div className="px-5 py-3 flex-1">
-                      {t.description ? (
-                        <p className={`text-xs leading-relaxed ${isDark ? "text-slate-400" : "text-slate-600"}`}>{t.description}</p>
-                      ) : (
-                        <p className={`text-xs italic ${isDark ? "text-slate-600" : "text-slate-400"}`}>No description</p>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setUserFormName(""); setUserFormEmail(""); setUserFormPassword(""); setUserFormRole("AGENT"); setUserFormTeams([]); setShowCreateUser(true); }}
+                      className="admin-btn admin-btn-primary text-xs px-4 shrink-0"
+                      style={{ height: 36 }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Staff
+                    </button>
+                  </div>
 
-                    {/* Members */}
-                    <div className={`px-5 pb-5 pt-3 border-t ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
-                      <p className={`text-[11px] font-semibold uppercase tracking-wider mb-2.5 ${isDark ? "text-slate-600" : "text-slate-400"}`}>Members</p>
-                      {t.members.length === 0 ? (
-                        <p className={`text-xs ${isDark ? "text-slate-700" : "text-slate-400"}`}>No members assigned</p>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {t.members.map(m => (
-                            <div
-                              key={m.id}
-                              title={m.email}
-                              className={`flex items-center gap-1.5 admin-badge ${isDark ? "bg-[#38b1f7]/8 text-[#5fc0f9] border-[#38b1f7]/15" : "bg-blue-50 text-blue-700 border-blue-200"}`}
-                            >
-                              <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${isDark ? "bg-[#38b1f7]/20" : "bg-blue-200"}`}>
-                                {m.name.charAt(0).toUpperCase()}
-                              </div>
-                              <span className="truncate max-w-[80px]">{m.name}</span>
-                            </div>
+                  {/* Staff Table */}
+                  <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
+                    <div className="overflow-x-auto">
+                      <table className="admin-table">
+                        <thead>
+                          <tr>
+                            <th>Staff Member</th>
+                            <th>Role</th>
+                            <th>Teams</th>
+                            <th>Status</th>
+                            <th>Joined</th>
+                            <th className="text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredStaff.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="text-center py-10">
+                                <span className={isDark ? "text-slate-500" : "text-slate-400"}>No matching staff members found.</span>
+                              </td>
+                            </tr>
+                          ) : filteredStaff.map(u => (
+                            <tr key={u.id}>
+                              <td>
+                                <div className="flex items-center gap-3">
+                                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    isDark ? "bg-[#38b1f7]/15 text-[#5fc0f9]" : "bg-sky-50 text-sky-700 border border-sky-200"
+                                  }`}>
+                                    {u.name.charAt(0).toUpperCase()}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className={`font-semibold text-xs truncate ${isDark ? "text-slate-100" : "text-slate-900"}`}>{u.name}</p>
+                                    <p className={`text-[11px] truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>{u.email}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`admin-badge ${u.role === "ADMIN" ? "admin-badge-admin" : "admin-badge-agent"}`}>{u.role}</span>
+                              </td>
+                              <td>
+                                <div className="flex flex-wrap gap-1">
+                                  {u.teams && u.teams.length > 0
+                                    ? u.teams.map(t => (
+                                        <span key={t.id} className="admin-badge admin-badge-agent">{t.name}</span>
+                                      ))
+                                    : <span className={`text-xs ${isDark ? "text-slate-600" : "text-slate-400"}`}>—</span>
+                                  }
+                                </div>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  disabled={submittingUser}
+                                  onClick={() => handleUpdateUser(u.id, { isActive: !u.isActive })}
+                                  className={`admin-badge cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-50 ${u.isActive ? "admin-badge-active" : "admin-badge-suspended"}`}
+                                >
+                                  {u.isActive ? "Active" : "Disabled"}
+                                </button>
+                              </td>
+                              <td>
+                                <span className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                  {new Date(u.createdAt).toLocaleDateString()}
+                                </span>
+                              </td>
+                              <td className="text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busyAction !== null}
+                                    onClick={() => handleSendResetPasswordLink(u.id)}
+                                    className="admin-btn admin-btn-ghost admin-btn-sm text-xs disabled:opacity-50"
+                                    title="Send password reset email"
+                                  >
+                                    {busyAction === `reset-link-${u.id}` ? (
+                                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Mail className="w-3.5 h-3.5" />
+                                    )}
+                                    <span>{busyAction === `reset-link-${u.id}` ? "Sending..." : "Reset Link"}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditUserClick(u)}
+                                    className="admin-btn admin-btn-ghost admin-btn-sm text-xs"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                    Edit
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
                           ))}
-                        </div>
-                      )}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                </Tabs.Content>
+              )}
+
+              {/* ── TAB 2: SUPPORT TEAMS ── */}
+              <Tabs.Content value="teams" className="space-y-4 outline-none">
+                <div className={`admin-card p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="relative flex-1 max-w-xs">
+                    <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
+                    <input
+                      type="text"
+                      value={teamSearch}
+                      onChange={e => setTeamSearch(e.target.value)}
+                      placeholder="Search teams..."
+                      className={`admin-input ${isDark ? "admin-dark" : ""} w-full text-xs`}
+                      style={{ height: 36, paddingLeft: "2.25rem" }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateTeam(true)}
+                    className="admin-btn admin-btn-primary text-xs px-4 shrink-0"
+                    style={{ height: 36 }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    New Team
+                  </button>
+                </div>
+
+                {filteredTeams.length === 0 ? (
+                  <div className={`admin-card ${isDark ? "admin-dark" : ""}`}>
+                    <EmptyState
+                      icon={<UsersRound className="w-10 h-10" />}
+                      title={teamSearch ? "No matching teams" : "No teams yet"}
+                      description={teamSearch ? "Try a different search term." : "Create your first team to group staff and auto-assign support tickets."}
+                      isDark={isDark}
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {filteredTeams.map(t => (
+                      <div
+                        key={t.id}
+                        className={`admin-card admin-card-hover flex flex-col ${isDark ? "admin-dark" : ""}`}
+                      >
+                        {/* Card header */}
+                        <div className={`flex items-start justify-between px-5 pt-5 pb-4 border-b ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
+                          <div className="min-w-0 flex-1 mr-3">
+                            <div className="flex items-center gap-2.5 mb-1">
+                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isDark ? "bg-[#38b1f7]/12 text-[#5fc0f9]" : "bg-[#38b1f7]/10 text-[#0d7fc0]"}`}>
+                                <UsersRound className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className={`text-sm font-semibold truncate ${isDark ? "text-white" : "text-slate-900"}`}>{t.name}</h3>
+                                <p className={`text-[11px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                  {t.members.length} member{t.members.length !== 1 ? "s" : ""} · {t._count?.tickets ?? 0} tickets
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                          {user.role === "ADMIN" && (
+                            <div className="flex gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleEditTeamClick(t)}
+                                className={`p-1.5 rounded-lg transition-colors ${isDark ? "text-slate-500 hover:text-[#5fc0f9] hover:bg-white/[0.05]" : "text-slate-400 hover:text-[#0d7fc0] hover:bg-blue-50"}`}
+                                title="Edit team"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTeam(t.id)}
+                                disabled={busyAction === `delete-team-${t.id}`}
+                                className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${isDark ? "text-slate-500 hover:text-red-400 hover:bg-red-950/20" : "text-slate-400 hover:text-red-500 hover:bg-red-50"}`}
+                                title="Delete team"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Description */}
+                        <div className="px-5 py-3 flex-1">
+                          {t.description ? (
+                            <p className={`text-xs leading-relaxed ${isDark ? "text-slate-400" : "text-slate-600"}`}>{t.description}</p>
+                          ) : (
+                            <p className={`text-xs italic ${isDark ? "text-slate-600" : "text-slate-400"}`}>No description</p>
+                          )}
+                        </div>
+
+                        {/* Members */}
+                        <div className={`px-5 pb-5 pt-3 border-t ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
+                          <p className={`text-[11px] font-semibold uppercase tracking-wider mb-2.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Members</p>
+                          {t.members.length === 0 ? (
+                            <p className={`text-xs ${isDark ? "text-slate-600" : "text-slate-400"}`}>No members assigned</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {t.members.map(m => (
+                                <div
+                                  key={m.id}
+                                  title={m.email}
+                                  className={`flex items-center gap-1.5 admin-badge ${isDark ? "bg-[#38b1f7]/8 text-[#5fc0f9] border-[#38b1f7]/15" : "bg-blue-50 text-blue-700 border-blue-200"}`}
+                                >
+                                  <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${isDark ? "bg-[#38b1f7]/20" : "bg-blue-200"}`}>
+                                    {m.name.charAt(0).toUpperCase()}
+                                  </div>
+                                  <span className="truncate max-w-[100px]">{m.name}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Tabs.Content>
+
+              {/* Modals */}
+              {showCreateTeam && (
+                <TeamModal
+                  title="Create New Team"
+                  subtitle="Set up a team to group staff and route tickets"
+                  isDark={isDark}
+                  name={newTeamName}
+                  onNameChange={setNewTeamName}
+                  description={newTeamDesc}
+                  onDescriptionChange={setNewTeamDesc}
+                  selectedMemberIds={newTeamMembers}
+                  onMembersChange={setNewTeamMembers}
+                  agents={agents}
+                  onClose={() => { setShowCreateTeam(false); setNewTeamName(""); setNewTeamDesc(""); setNewTeamMembers([]); }}
+                  onSubmit={handleCreateTeam}
+                  submitLabel="Create Team"
+                  submitting={submittingTeam}
+                />
+              )}
+
+              {showEditTeam && selectedTeam && (
+                <TeamModal
+                  title="Edit Team"
+                  subtitle={`Editing: ${selectedTeam.name}`}
+                  isDark={isDark}
+                  name={editTeamName}
+                  onNameChange={setEditTeamName}
+                  description={editTeamDesc}
+                  onDescriptionChange={setEditTeamDesc}
+                  selectedMemberIds={editTeamMembers}
+                  onMembersChange={setEditTeamMembers}
+                  agents={agents}
+                  onClose={() => { setShowEditTeam(false); setSelectedTeam(null); }}
+                  onSubmit={handleEditTeam}
+                  submitLabel="Save Changes"
+                  submitting={submittingTeam}
+                />
+              )}
+
+              {showCreateUser && userFormRole !== "CUSTOMER" && (
+                <UserModal
+                  title="Create Staff Account"
+                  subtitle="New support agent or administrator"
+                  isDark={isDark}
+                  showRole={true}
+                  showTeams={true}
+                  showStatusToggle={false}
+                  formName={userFormName} setFormName={setUserFormName}
+                  formEmail={userFormEmail} setFormEmail={setUserFormEmail}
+                  formPassword={userFormPassword} setFormPassword={setUserFormPassword}
+                  formRole={userFormRole} setFormRole={setUserFormRole}
+                  formIsActive={userFormIsActive} setFormIsActive={setUserFormIsActive}
+                  formTeams={userFormTeams} setFormTeams={setUserFormTeams}
+                  formPhone={userFormPhone} setFormPhone={setUserFormPhone}
+                  formCrmId={userFormCrmId} setFormCrmId={setUserFormCrmId}
+                  teams={teams}
+                  users={users}
+                  onClose={() => setShowCreateUser(false)}
+                  onSubmit={handleCreateUser}
+                  submitLabel="Create Staff"
+                  roles={rolePermissions.map(rp => rp.role)}
+                  submitting={submittingUser}
+                />
+              )}
+
+              {showEditUser && selectedUser && selectedUser.role !== "CUSTOMER" && (
+                <UserModal
+                  title="Edit Staff Profile"
+                  subtitle={`ID: ${selectedUser.id.slice(0, 12)}...`}
+                  isDark={isDark}
+                  showRole={true}
+                  showTeams={true}
+                  showStatusToggle={true}
+                  formName={userFormName} setFormName={setUserFormName}
+                  formEmail={userFormEmail} setFormEmail={setUserFormEmail}
+                  formPassword={userFormPassword} setFormPassword={setUserFormPassword}
+                  formRole={userFormRole} setFormRole={setUserFormRole}
+                  formIsActive={userFormIsActive} setFormIsActive={setUserFormIsActive}
+                  formTeams={userFormTeams} setFormTeams={setUserFormTeams}
+                  formPhone={userFormPhone} setFormPhone={setUserFormPhone}
+                  formCrmId={userFormCrmId} setFormCrmId={setUserFormCrmId}
+                  teams={teams}
+                  users={users}
+                  editingUserId={selectedUser.id}
+                  onClose={() => { setShowEditUser(false); setSelectedUser(null); }}
+                  onSubmit={handleSaveEditUser}
+                  submitLabel="Save Changes"
+                  roles={rolePermissions.map(rp => rp.role)}
+                  submitting={submittingUser}
+                />
+              )}
+            </Tabs.Root>
+          );
+        })()}
 
         {/* ══════════════════════════════════════════════════════════
             TAB: CLIENTS
@@ -3780,139 +4129,6 @@ export default function AdminDashboard() {
         )}
 
         {/* ══════════════════════════════════════════════════════════
-            TAB: STAFF DIRECTORY
-        ══════════════════════════════════════════════════════════ */}
-        {activeTab === "admins" && user.role === "ADMIN" && (
-          <div className="space-y-5">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div>
-                <h2 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Staff Directory</h2>
-                <p className={`text-sm mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Agents, administrators, and their permissions.</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
-                  <input type="text" value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="Search staff..." className={`admin-input ${isDark ? "admin-dark" : ""} w-50 text-sm`} style={{ height: 40, paddingLeft: "2.25rem" }} />
-                </div>
-                <button
-                  onClick={() => { setUserFormName(""); setUserFormEmail(""); setUserFormPassword(""); setUserFormRole("AGENT"); setUserFormTeams([]); setShowCreateUser(true); }}
-                  className="admin-btn admin-btn-primary"
-                >
-                  <Plus className="w-4 h-4" />
-                  New Staff
-                </button>
-              </div>
-            </div>
-
-            <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
-              <div className="overflow-x-auto">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Role</th>
-                      <th>Teams</th>
-                      <th>Status</th>
-                      <th>Created</th>
-                      <th className="text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.filter(u => u.role !== "CUSTOMER").filter(u => !userSearch.trim() || u.name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase())).length === 0 ? (
-                      <tr><td colSpan={7} className="text-center py-8"><span className={isDark ? "text-slate-500" : "text-slate-400"}>No staff found.</span></td></tr>
-                    ) : users.filter(u => u.role !== "CUSTOMER").filter(u => !userSearch.trim() || u.name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase())).map(u => (
-                      <tr key={u.id}>
-                        <td><span className={`font-medium text-sm ${isDark ? "text-slate-100" : "text-slate-900"}`}>{u.name}</span></td>
-                        <td><span className={`text-sm ${isDark ? "text-slate-400" : "text-slate-600"}`}>{u.email}</span></td>
-                        <td>
-                          <span className={`admin-badge ${u.role === "ADMIN" ? "admin-badge-admin" : "admin-badge-agent"}`}>{u.role}</span>
-                        </td>
-                        <td>
-                          <div className="flex flex-wrap gap-1">
-                            {u.teams && u.teams.length > 0
-                              ? u.teams.map(t => <span key={t.id} className={`admin-badge admin-badge-agent`}>{t.name}</span>)
-                              : <span className={`text-xs ${isDark ? "text-slate-600" : "text-slate-400"}`}>—</span>
-                            }
-                          </div>
-                        </td>
-                        <td>
-                          <button onClick={() => handleUpdateUser(u.id, { isActive: !u.isActive })} className={`admin-badge cursor-pointer hover:opacity-80 transition-opacity ${u.isActive ? "admin-badge-active" : "admin-badge-suspended"}`}>
-                            {u.isActive ? "Active" : "Suspended"}
-                          </button>
-                        </td>
-                        <td><span className={`text-sm ${isDark ? "text-slate-500" : "text-slate-400"}`}>{new Date(u.createdAt).toLocaleDateString()}</span></td>
-                        <td className="text-center">
-                          <button onClick={() => handleEditUserClick(u)} className="admin-btn admin-btn-ghost admin-btn-sm">
-                            <Edit2 className="w-3.5 h-3.5" />
-                            Edit
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Create Staff Modal */}
-            {showCreateUser && userFormRole !== "CUSTOMER" && (
-              <UserModal
-                title="Create Staff Account"
-                subtitle="New agent or administrator profile"
-                isDark={isDark}
-                showRole={true}
-                showTeams={true}
-                showStatusToggle={false}
-                formName={userFormName} setFormName={setUserFormName}
-                formEmail={userFormEmail} setFormEmail={setUserFormEmail}
-                formPassword={userFormPassword} setFormPassword={setUserFormPassword}
-                formRole={userFormRole} setFormRole={setUserFormRole}
-                formIsActive={userFormIsActive} setFormIsActive={setUserFormIsActive}
-                formTeams={userFormTeams} setFormTeams={setUserFormTeams}
-                formPhone={userFormPhone} setFormPhone={setUserFormPhone}
-                formCrmId={userFormCrmId} setFormCrmId={setUserFormCrmId}
-                teams={teams}
-                users={users}
-                onClose={() => setShowCreateUser(false)}
-                onSubmit={handleCreateUser}
-                submitLabel="Create Staff"
-                roles={rolePermissions.map(rp => rp.role)}
-                submitting={submittingUser}
-              />
-            )}
-
-            {/* Edit Staff Modal */}
-            {showEditUser && selectedUser && selectedUser.role !== "CUSTOMER" && (
-              <UserModal
-                title="Edit Staff Profile"
-                subtitle={`ID: ${selectedUser.id.slice(0, 12)}...`}
-                isDark={isDark}
-                showRole={true}
-                showTeams={true}
-                showStatusToggle={true}
-                formName={userFormName} setFormName={setUserFormName}
-                formEmail={userFormEmail} setFormEmail={setUserFormEmail}
-                formPassword={userFormPassword} setFormPassword={setUserFormPassword}
-                formRole={userFormRole} setFormRole={setUserFormRole}
-                formIsActive={userFormIsActive} setFormIsActive={setUserFormIsActive}
-                formTeams={userFormTeams} setFormTeams={setUserFormTeams}
-                formPhone={userFormPhone} setFormPhone={setUserFormPhone}
-                formCrmId={userFormCrmId} setFormCrmId={setUserFormCrmId}
-                teams={teams}
-                users={users}
-                editingUserId={selectedUser.id}
-                onClose={() => { setShowEditUser(false); setSelectedUser(null); }}
-                onSubmit={handleSaveEditUser}
-                submitLabel="Save Changes"
-                roles={rolePermissions.map(rp => rp.role)}
-                submitting={submittingUser}
-              />
-            )}
-          </div>
-        )}
-
-        {/* ══════════════════════════════════════════════════════════
             TAB: KNOWLEDGE BASE (Quick inline, navigates to full KB)
         ══════════════════════════════════════════════════════════ */}
         {activeTab === "kb" && (
@@ -4042,383 +4258,478 @@ export default function AdminDashboard() {
             TAB: CATEGORIES & ROUTING
         ══════════════════════════════════════════════════════════ */}
         {activeTab === "routing" && user.role === "ADMIN" && (
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-            
-            {/* Categories Pane (Left, 2/5 columns) */}
-            <div className="lg:col-span-2 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Support Categories</h2>
-                  <p className={`text-xs mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>CRUD ticket categories for clients and team routing.</p>
-                </div>
+          <div className="space-y-6">
+            {/* Clean Segmented Sub-Tab Switcher */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className={`text-lg font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                  Categories &amp; Auto-Assign
+                </h2>
+                <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                  Organize ticket categories and choose which team or agent handles each one automatically.
+                </p>
               </div>
+              <div className={`inline-flex p-1 rounded-xl border self-start ${
+                isDark ? "bg-slate-900/80 border-white/[0.06]" : "bg-slate-100 border-slate-200"
+              }`}>
+                <button
+                  type="button"
+                  onClick={() => setRoutingSubTab("categories")}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 ${
+                    routingSubTab === "categories"
+                      ? isDark
+                        ? "bg-[#38b1f7] text-slate-950 shadow-sm"
+                        : "bg-white text-slate-900 shadow-sm"
+                      : isDark
+                        ? "text-slate-400 hover:text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Categories ({categories.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoutingSubTab("rules")}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 ${
+                    routingSubTab === "rules"
+                      ? isDark
+                        ? "bg-[#38b1f7] text-slate-950 shadow-sm"
+                        : "bg-white text-slate-900 shadow-sm"
+                      : isDark
+                        ? "text-slate-400 hover:text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Auto-Assign Rules ({routingRules.length})</span>
+                </button>
+              </div>
+            </div>
 
-              {/* Form card */}
-              <div className={`admin-card p-4 space-y-4 ${isDark ? "admin-dark" : ""}`}>
-                <h3 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                  {editingCatId ? "Edit Support Category" : "Add Support Category"}
-                </h3>
-                <form onSubmit={handleSaveCategory} className="space-y-3">
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Name <span className="text-red-500">*</span></label>
-                    <input 
-                      type="text" 
-                      required 
-                      disabled={submittingCategory}
-                      value={catFormName} 
-                      onChange={e => setCatFormName(e.target.value)} 
-                      placeholder="e.g., Domain Hosting, Google Workspace" 
-                      className={`admin-input ${isDark ? "admin-dark" : ""} text-xs`}
-                      style={{ height: 34 }}
-                    />
-                  </div>
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Parent Category</label>
-                    <select 
-                      value={catFormParentId} 
-                      disabled={submittingCategory}
-                      onChange={e => setCatFormParentId(e.target.value)} 
-                      className={`admin-select ${isDark ? "admin-dark" : ""} text-xs`}
-                      style={{ height: 34 }}
-                    >
-                      <option value="">None (Top Level)</option>
-                      {categories.filter(c => c.id !== editingCatId).map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Description</label>
-                    <textarea 
-                      value={catFormDesc} 
-                      disabled={submittingCategory}
-                      onChange={e => setCatFormDesc(e.target.value)} 
-                      placeholder="Covered issues details..." 
-                      rows={2} 
-                      className={`admin-textarea ${isDark ? "admin-dark" : ""} text-xs`}
-                    />
-                  </div>
-                  <div className="flex gap-2 pt-1">
-                    <button type="submit" disabled={submittingCategory} className="admin-btn admin-btn-primary flex-1 text-xs" style={{ height: 34 }}>
-                      {submittingCategory ? (
-                        <>
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1.5 inline" />
-                          <span>Saving...</span>
-                        </>
-                      ) : (
-                        editingCatId ? "Save Changes" : "Create Category"
-                      )}
-                    </button>
+            {/* SUB-TAB 1: CATEGORIES */}
+            {routingSubTab === "categories" && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left: Add / Edit Category Form (4 cols) */}
+                <div className={`lg:col-span-4 admin-card p-5 space-y-4 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <h3 className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                      {editingCatId ? "Edit Category" : "Add New Category"}
+                    </h3>
                     {editingCatId && (
-                      <button 
-                        type="button" 
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#38b1f7]/15 text-[#38b1f7]">
+                        Editing
+                      </span>
+                    )}
+                  </div>
+                  <form onSubmit={handleSaveCategory} className="space-y-3.5">
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>
+                        Name <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
                         disabled={submittingCategory}
-                        onClick={() => { setEditingCatId(null); setCatFormName(""); setCatFormDesc(""); setCatFormParentId(""); }} 
-                        className="admin-btn admin-btn-ghost text-xs"
-                        style={{ height: 34 }}
+                        value={catFormName}
+                        onChange={e => setCatFormName(e.target.value)}
+                        placeholder="e.g., Domain Hosting, Email Setup"
+                        className={`admin-input ${isDark ? "admin-dark" : ""} text-xs`}
+                        style={{ height: 38 }}
+                      />
+                    </div>
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Parent Category</label>
+                      <AppSelect
+                        value={catFormParentId}
+                        disabled={submittingCategory}
+                        onChange={setCatFormParentId}
+                        isDark={isDark}
+                        options={[
+                          { value: "", label: "None (Top Level)" },
+                          ...categories.filter(c => c.id !== editingCatId).map(c => ({ value: c.id, label: c.name })),
+                        ]}
+                      />
+                    </div>
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Description</label>
+                      <textarea
+                        value={catFormDesc}
+                        disabled={submittingCategory}
+                        onChange={e => setCatFormDesc(e.target.value)}
+                        placeholder="What types of issues belong here..."
+                        rows={3}
+                        className={`admin-textarea ${isDark ? "admin-dark" : ""} text-xs`}
+                      />
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="submit"
+                        disabled={submittingCategory}
+                        className="admin-btn admin-btn-primary flex-1 text-xs"
+                        style={{ height: 38 }}
                       >
-                        Cancel
+                        {submittingCategory ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1.5 inline" />
+                            <span>Saving...</span>
+                          </>
+                        ) : (
+                          editingCatId ? "Save Changes" : "Create Category"
+                        )}
+                      </button>
+                      {editingCatId && (
+                        <button
+                          type="button"
+                          disabled={submittingCategory}
+                          onClick={() => { setEditingCatId(null); setCatFormName(""); setCatFormDesc(""); setCatFormParentId(""); }}
+                          className="admin-btn admin-btn-ghost text-xs"
+                          style={{ height: 38 }}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                </div>
+
+                {/* Right: Active Categories List (8 cols) */}
+                <div className={`lg:col-span-8 admin-card p-5 space-y-4 ${isDark ? "admin-dark" : ""}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                        Active Categories ({categories.length})
+                      </h3>
+                      <p className={`text-[11px] mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        Customers see these categories when submitting a support request.
+                      </p>
+                    </div>
+                    {categories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedCategoryIds.length === categories.length) {
+                            setSelectedCategoryIds([]);
+                          } else {
+                            setSelectedCategoryIds(categories.map(c => c.id));
+                          }
+                        }}
+                        className={`text-xs font-semibold hover:underline shrink-0 ${isDark ? "text-[#38b1f7]" : "text-blue-600"}`}
+                      >
+                        {selectedCategoryIds.length === categories.length ? "Deselect All" : "Select All"}
                       </button>
                     )}
                   </div>
-                </form>
-              </div>
 
-              {/* Categories Tree/List */}
-              <div className={`admin-card p-4 space-y-3 ${isDark ? "admin-dark" : ""}`}>
-                <div className="flex items-center justify-between">
-                  <h3 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                    Active Categories
-                  </h3>
-                  {categories.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selectedCategoryIds.length === categories.length) {
-                          setSelectedCategoryIds([]);
-                        } else {
-                          setSelectedCategoryIds(categories.map(c => c.id));
-                        }
-                      }}
-                      className={`text-[10px] font-semibold hover:underline ${isDark ? "text-[#38b1f7]" : "text-blue-600"}`}
-                    >
-                      {selectedCategoryIds.length === categories.length ? "Deselect All" : "Select All"}
-                    </button>
-                  )}
-                </div>
-
-                {/* Bulk Action Alert Bar */}
-                {selectedCategoryIds.length > 0 && (
-                  <div className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${
-                    isDark ? "bg-red-950/20 border-red-500/20 text-red-300" : "bg-red-50 border-red-200 text-red-700"
-                  }`}>
-                    <span>Selected: {selectedCategoryIds.length}</span>
-                    <div className="flex items-center gap-2">
-                      <button 
-                        type="button" 
-                        onClick={() => setSelectedCategoryIds([])}
-                        className="underline cursor-pointer font-medium hover:opacity-80"
-                      >
-                        Deselect
-                      </button>
-                      <button 
-                        type="button" 
-                        onClick={handleBulkDeleteCategories}
-                        className="admin-btn bg-red-600 hover:bg-red-500 text-white font-semibold text-[10px] py-1 px-2.5 rounded-lg flex items-center gap-1.5"
-                        style={{ height: 26 }}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        Delete Selected
-                      </button>
+                  {selectedCategoryIds.length > 0 && (
+                    <div className={`flex items-center justify-between p-3 rounded-xl border text-xs ${
+                      isDark ? "bg-red-950/20 border-red-500/20 text-red-300" : "bg-red-50 border-red-200 text-red-700"
+                    }`}>
+                      <span className="font-medium">{selectedCategoryIds.length} category(s) selected</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCategoryIds([])}
+                          className="underline cursor-pointer font-medium hover:opacity-80"
+                        >
+                          Clear
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submittingCategory}
+                          onClick={handleBulkDeleteCategories}
+                          className="admin-btn bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-1 px-3 rounded-lg flex items-center gap-1.5 disabled:opacity-50"
+                          style={{ height: 28 }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete Selected
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
-                  {categories.length === 0 ? (
-                    <p className={`text-xs text-center py-6 ${isDark ? "text-slate-650" : "text-slate-400"}`}>No support categories.</p>
-                  ) : categories.map(cat => {
-                    const hasParent = cat.parentId ? categories.find(c => c.id === cat.parentId) : null;
-                    return (
-                      <div 
-                        key={cat.id} 
-                        className={`flex items-center justify-between p-2.5 rounded-xl border text-xs transition-colors ${
-                          editingCatId === cat.id
-                            ? isDark ? "bg-[#38b1f7]/8 border-[#38b1f7]/30" : "bg-blue-50 border-blue-200"
-                            : isDark ? "bg-white/[0.01] border-white/[0.04] hover:bg-white/[0.03]" : "bg-white border-slate-200 hover:bg-slate-50 shadow-sm"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
-                          <input
-                            type="checkbox"
-                            checked={selectedCategoryIds.includes(cat.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedCategoryIds(prev => [...prev, cat.id]);
-                              } else {
-                                setSelectedCategoryIds(prev => prev.filter(id => id !== cat.id));
-                              }
-                            }}
-                            className="mr-1 rounded border-slate-350 dark:border-white/[0.08] accent-[#38b1f7] cursor-pointer"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className={`font-semibold truncate ${isDark ? "text-slate-100" : "text-slate-800"}`}>{cat.name}</p>
-                            {hasParent && (
-                              <p className={`text-[10px] truncate ${isDark ? "text-slate-500" : "text-slate-400"}`}>Parent: {hasParent.name}</p>
-                            )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[520px] overflow-y-auto pr-1">
+                    {categories.length === 0 ? (
+                      <div className={`md:col-span-2 text-xs text-center py-12 border border-dashed rounded-xl ${
+                        isDark ? "text-slate-500 border-white/[0.06]" : "text-slate-400 border-slate-200"
+                      }`}>
+                        No support categories yet. Create your first category on the left.
+                      </div>
+                    ) : categories.map(cat => {
+                      const hasParent = cat.parentId ? categories.find(c => c.id === cat.parentId) : null;
+                      return (
+                        <div
+                          key={cat.id}
+                          className={`flex items-center justify-between p-3 rounded-xl border text-xs transition-all ${
+                            editingCatId === cat.id
+                              ? isDark ? "bg-[#38b1f7]/10 border-[#38b1f7]/40" : "bg-sky-50 border-[#38b1f7]"
+                              : isDark ? "bg-white/[0.015] border-white/[0.06] hover:bg-white/[0.04]" : "bg-white border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1 mr-2">
+                            <input
+                              type="checkbox"
+                              checked={selectedCategoryIds.includes(cat.id)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedCategoryIds(prev => [...prev, cat.id]);
+                                } else {
+                                  setSelectedCategoryIds(prev => prev.filter(id => id !== cat.id));
+                                }
+                              }}
+                              className="mt-0.5 rounded border-slate-350 dark:border-white/[0.08] accent-[#38b1f7] cursor-pointer"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className={`font-semibold truncate ${isDark ? "text-slate-100" : "text-slate-800"}`}>{cat.name}</p>
+                              {hasParent && (
+                                <span className={`inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded ${
+                                  isDark ? "bg-white/5 text-slate-400" : "bg-slate-100 text-slate-500"
+                                }`}>
+                                  Under: {hasParent.name}
+                                </span>
+                              )}
+                              {cat.description && (
+                                <p className={`text-[11px] mt-1 truncate ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                  {cat.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleEditCategory(cat)}
+                              className={`p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${isDark ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-800"}`}
+                              title="Edit"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={submittingCategory}
+                              onClick={() => handleDeleteCategory(cat.id)}
+                              className={`p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors disabled:opacity-40 ${isDark ? "text-slate-400 hover:text-red-400" : "text-slate-500 hover:text-red-500"}`}
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button 
-                            onClick={() => handleEditCategory(cat)} 
-                            className={`p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${isDark ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-800"}`}
-                            title="Edit"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteCategory(cat.id)} 
-                            className={`p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors ${isDark ? "text-slate-400 hover:text-red-400" : "text-slate-500 hover:text-red-500"}`}
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* Routing Rules Pane (Right, 3/5 columns) */}
-            <div className="lg:col-span-3 space-y-4">
-              <div>
-                <h2 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Support Ticket Routing</h2>
-                <p className={`text-xs mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Configure primary assignees, teams, and L2 escalation paths.</p>
-              </div>
+            {/* SUB-TAB 2: AUTO-ASSIGN RULES */}
+            {routingSubTab === "rules" && (
+              <div className="space-y-5">
+                {/* Add rule card */}
+                <div className={`admin-card p-5 space-y-4 ${isDark ? "admin-dark" : ""}`}>
+                  <h3 className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                    New Auto-Assign Rule
+                  </h3>
+                  <form onSubmit={handleCreateRoutingRule} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Ticket Category</label>
+                      <ComboboxSelect
+                        value={newRuleCategory}
+                        onChange={setNewRuleCategory}
+                        options={Array.from(new Set([
+                          "Billing / Renewals",
+                          "Critical Issues",
+                          "Technical Support",
+                          ...categories.map(c => c.name)
+                        ])).map(name => ({ value: name, label: name }))}
+                        placeholder="Select category..."
+                        isDark={isDark}
+                        disabled={submittingRoutingRule}
+                      />
+                    </div>
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Default Agent</label>
+                      <AppSelect
+                        value={newRuleAssignee}
+                        disabled={submittingRoutingRule}
+                        onChange={setNewRuleAssignee}
+                        isDark={isDark}
+                        options={[
+                          { value: "", label: "Unassigned" },
+                          ...agents.map(a => ({ value: a.id, label: `${a.name} (${a.role})` })),
+                        ]}
+                      />
+                    </div>
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Support Team</label>
+                      <AppSelect
+                        value={newRuleTeam}
+                        disabled={submittingRoutingRule}
+                        onChange={setNewRuleTeam}
+                        isDark={isDark}
+                        options={[
+                          { value: "", label: "No Team" },
+                          ...teams.map(t => ({ value: t.id, label: t.name })),
+                        ]}
+                      />
+                    </div>
+                    <div className="admin-form-group">
+                      <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Backup / Escalation</label>
+                      <AppSelect
+                        value={newRuleSecondary}
+                        disabled={submittingRoutingRule}
+                        onChange={setNewRuleSecondary}
+                        isDark={isDark}
+                        options={[
+                          { value: "", label: "None" },
+                          ...agents.filter(a => a.role === "SUPPORT_L2" || a.role === "ADMIN").map(a => ({
+                            value: a.id,
+                            label: `${a.name} (${a.role})`,
+                          })),
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <button type="submit" disabled={submittingRoutingRule} className="admin-btn admin-btn-primary w-full text-xs" style={{ height: 38 }}>
+                        {submittingRoutingRule ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1.5 inline" />
+                            <span>Adding...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5 mr-1 inline" />
+                            <span>Add Rule</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
 
-              {/* Add rule card */}
-              <div className={`admin-card p-4 space-y-4 ${isDark ? "admin-dark" : ""}`}>
-                <h3 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                  Create Custom Routing Rule
-                </h3>
-                <form onSubmit={handleCreateRoutingRule} className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Issue Category (e.g. Category Name)</label>
-                    <SearchableSelect
-                      value={newRuleCategory}
-                      onChange={setNewRuleCategory}
-                      options={Array.from(new Set([
-                        "Billing / Renewals",
-                        "Critical Issues",
-                        "Technical Support",
-                        ...categories.map(c => c.name)
-                      ]))}
-                      placeholder="Search or select category..."
-                      isDark={isDark}
-                      disabled={submittingRoutingRule}
-                    />
-                  </div>
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Primary Assignee</label>
-                    <select 
-                      value={newRuleAssignee} 
-                      disabled={submittingRoutingRule}
-                      onChange={e => setNewRuleAssignee(e.target.value)} 
-                      className={`admin-select ${isDark ? "admin-dark" : ""} text-xs`}
-                      style={{ height: 34 }}
-                    >
-                      <option value="">Unassigned</option>
-                      {agents.map(a => <option key={a.id} value={a.id}>{a.name} ({a.role})</option>)}
-                    </select>
-                  </div>
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Primary Support Team</label>
-                    <select 
-                      value={newRuleTeam} 
-                      disabled={submittingRoutingRule}
-                      onChange={e => setNewRuleTeam(e.target.value)} 
-                      className={`admin-select ${isDark ? "admin-dark" : ""} text-xs`}
-                      style={{ height: 34 }}
-                    >
-                      <option value="">No Team</option>
-                      {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                    </select>
-                  </div>
-                  <div className="admin-form-group">
-                    <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Secondary Assignee (L2 Manager)</label>
-                    <select 
-                      value={newRuleSecondary} 
-                      disabled={submittingRoutingRule}
-                      onChange={e => setNewRuleSecondary(e.target.value)} 
-                      className={`admin-select ${isDark ? "admin-dark" : ""} text-xs`}
-                      style={{ height: 34 }}
-                    >
-                      <option value="">None</option>
-                      {agents.filter(a => a.role === "SUPPORT_L2" || a.role === "ADMIN").map(a => (
-                        <option key={a.id} value={a.id}>{a.name} ({a.role})</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2 flex justify-end">
-                    <button type="submit" disabled={submittingRoutingRule} className="admin-btn admin-btn-primary px-5 text-xs" style={{ height: 34 }}>
-                      {submittingRoutingRule ? (
-                        <>
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1.5 inline" />
-                          <span>Adding...</span>
-                        </>
-                      ) : (
-                        "Add Rule"
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              {/* Rules table */}
-              <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
-                <div className="overflow-x-auto">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>Issue Category</th>
-                        <th>Primary Assignee</th>
-                        <th>Support Team</th>
-                        <th>L2 Escalation</th>
-                        <th className="text-center">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {routingRules.length === 0 ? (
-                        <tr><td colSpan={5} className="text-center py-8"><span className={isDark ? "text-slate-500" : "text-slate-400"}>No routing rules defined.</span></td></tr>
-                      ) : routingRules.map(rule => {
-                        return (
-                          <tr key={rule.id}>
-                            <td className="font-semibold text-xs whitespace-normal max-w-[140px] truncate" title={rule.issueCategory}>
-                              {rule.issueCategory}
-                            </td>
-                            <td>
-                              <select 
-                                defaultValue={rule.assigneeId || ""} 
-                                id={`rule-assignee-${rule.id}`}
-                                className={`admin-select text-xs ${isDark ? "admin-dark" : ""}`}
-                                style={{ height: 30, width: "100%", minWidth: 120 }}
-                              >
-                                <option value="">Unassigned</option>
-                                {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                              </select>
-                            </td>
-                            <td>
-                              <select 
-                                defaultValue={rule.teamId || ""} 
-                                id={`rule-team-${rule.id}`}
-                                className={`admin-select text-xs ${isDark ? "admin-dark" : ""}`}
-                                style={{ height: 30, width: "100%", minWidth: 120 }}
-                              >
-                                <option value="">No Team</option>
-                                {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                              </select>
-                            </td>
-                            <td>
-                              <select 
-                                defaultValue={rule.secondaryAssigneeId || ""} 
-                                id={`rule-secondary-${rule.id}`}
-                                className={`admin-select text-xs ${isDark ? "admin-dark" : ""}`}
-                                style={{ height: 30, width: "100%", minWidth: 120 }}
-                              >
-                                <option value="">None</option>
-                                {agents.filter(a => a.role === "SUPPORT_L2" || a.role === "ADMIN").map(a => (
-                                  <option key={a.id} value={a.id}>{a.name}</option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="text-center">
-                              <div className="flex gap-1 justify-center">
-                                <button 
-                                  onClick={async () => {
-                                    const assigneeId = (document.getElementById(`rule-assignee-${rule.id}`) as HTMLSelectElement)?.value || null;
-                                    const teamId = (document.getElementById(`rule-team-${rule.id}`) as HTMLSelectElement)?.value || null;
-                                    const secondaryAssigneeId = (document.getElementById(`rule-secondary-${rule.id}`) as HTMLSelectElement)?.value || null;
-                                    
-                                    try {
-                                      const res = await fetchWithAuth(`/users/routing-rules/${rule.id}`, {
-                                        method: "PATCH",
-                                        body: JSON.stringify({ teamId, assigneeId, secondaryAssigneeId }),
-                                      });
-                                      if (res.ok) {
-                                        toast.success("Routing rule saved.");
-                                        refreshAllData();
-                                      } else {
-                                        toast.error("Failed to update rule.");
-                                      }
-                                    } catch {
-                                      toast.error("Failed to update rule.");
-                                    }
-                                  }}
-                                  className="admin-btn admin-btn-primary admin-btn-sm text-[11px] px-2.5 py-1"
-                                  style={{ height: 28 }}
-                                >
-                                  Save
-                                </button>
-                                <button 
-                                  onClick={() => handleDeleteRoutingRule(rule.id)}
-                                  className={`p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/20 text-slate-400 hover:text-red-500 transition-colors`}
-                                  title="Delete Routing Rule"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                {/* Rules table — full width so dropdowns are never cramped */}
+                <div className={`admin-card overflow-hidden ${isDark ? "admin-dark" : ""}`}>
+                  <div className="overflow-x-auto">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Ticket Category</th>
+                          <th>Default Agent</th>
+                          <th>Support Team</th>
+                          <th>Backup / Escalation</th>
+                          <th className="text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {routingRules.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="text-center py-10">
+                              <span className={isDark ? "text-slate-500" : "text-slate-400"}>
+                                No auto-assign rules defined yet.
+                              </span>
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                        ) : routingRules.map(rule => {
+                          const savingRule = busyAction === `save-rule-${rule.id}`;
+                          const draft = ruleDrafts[rule.id] ?? {
+                            assigneeId: rule.assigneeId || "",
+                            teamId: rule.teamId || "",
+                            secondaryAssigneeId: rule.secondaryAssigneeId || "",
+                          };
+                          return (
+                            <tr key={rule.id}>
+                              <td className="font-semibold text-xs whitespace-nowrap">
+                                {rule.issueCategory}
+                              </td>
+                              <td className="min-w-[190px]">
+                                <AppSelect
+                                  value={draft.assigneeId}
+                                  onChange={val => setRuleDrafts(prev => ({ ...prev, [rule.id]: { ...draft, assigneeId: val } }))}
+                                  isDark={isDark}
+                                  options={[
+                                    { value: "", label: "Unassigned" },
+                                    ...agents.map(a => ({ value: a.id, label: a.name })),
+                                  ]}
+                                />
+                              </td>
+                              <td className="min-w-[180px]">
+                                <AppSelect
+                                  value={draft.teamId}
+                                  onChange={val => setRuleDrafts(prev => ({ ...prev, [rule.id]: { ...draft, teamId: val } }))}
+                                  isDark={isDark}
+                                  options={[
+                                    { value: "", label: "No Team" },
+                                    ...teams.map(t => ({ value: t.id, label: t.name })),
+                                  ]}
+                                />
+                              </td>
+                              <td className="min-w-[190px]">
+                                <AppSelect
+                                  value={draft.secondaryAssigneeId}
+                                  onChange={val => setRuleDrafts(prev => ({ ...prev, [rule.id]: { ...draft, secondaryAssigneeId: val } }))}
+                                  isDark={isDark}
+                                  options={[
+                                    { value: "", label: "None" },
+                                    ...agents.filter(a => a.role === "SUPPORT_L2" || a.role === "ADMIN").map(a => ({
+                                      value: a.id,
+                                      label: a.name,
+                                    })),
+                                  ]}
+                                />
+                              </td>
+                              <td className="text-right whitespace-nowrap">
+                                <div className="inline-flex gap-1.5 items-center">
+                                  <button
+                                    type="button"
+                                    disabled={busyAction !== null}
+                                    onClick={async () => {
+                                      setBusyAction(`save-rule-${rule.id}`);
+                                      try {
+                                        const res = await fetchWithAuth(`/users/routing-rules/${rule.id}`, {
+                                          method: "PATCH",
+                                          body: JSON.stringify({
+                                            teamId: draft.teamId || null,
+                                            assigneeId: draft.assigneeId || null,
+                                            secondaryAssigneeId: draft.secondaryAssigneeId || null,
+                                          }),
+                                        });
+                                        if (res.ok) {
+                                          toast.success("Rule saved.");
+                                          refreshAllData();
+                                        } else {
+                                          toast.error("Failed to update rule.");
+                                        }
+                                      } catch {
+                                        toast.error("Failed to update rule.");
+                                      } finally {
+                                        setBusyAction(null);
+                                      }
+                                    }}
+                                    className="admin-btn admin-btn-primary admin-btn-sm text-xs px-3 disabled:opacity-50"
+                                    style={{ height: 32 }}
+                                  >
+                                    {savingRule ? "Saving..." : "Save"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busyAction !== null}
+                                    onClick={() => handleDeleteRoutingRule(rule.id)}
+                                    className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-slate-400 hover:text-red-500 transition-colors disabled:opacity-40"
+                                    title="Delete Rule"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
-
+            )}
           </div>
         )}
 
@@ -5307,17 +5618,33 @@ function UserModal({
 
   return (
     <div className={`admin-modal-overlay ${isDark ? "admin-dark" : ""}`} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`admin-modal w-full ${formRole === "CUSTOMER" && !showStatusToggle ? "!max-w-[1000px] !p-8" : "!max-w-[560px]"} admin-fade-in ${isDark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"} shadow-2xl overflow-hidden`}>
+      <div className={`admin-modal w-full ${formRole === "CUSTOMER" && !showStatusToggle ? "!max-w-[1000px] !p-8" : "!max-w-[680px] !p-7"} admin-fade-in rounded-2xl ${isDark ? "bg-[#0F172A] border-white/10" : "bg-white border-slate-200"} shadow-2xl overflow-hidden`}>
         {/* Header */}
-        <div className="flex items-start justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800/80">
-          <div>
-            <h3 className={`text-lg font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h3>
-            <p className={`text-xs mt-1 ${isDark ? "text-slate-400" : "text-slate-500"}`}>{subtitle}</p>
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-white/[0.06]">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-base font-extrabold shrink-0 ${
+              isDark ? "bg-[#38b1f7]/15 text-[#38b1f7]" : "bg-sky-50 text-[#0c7fc0] border border-sky-200/80"
+            }`}>
+              {(formName || title || "S").charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className={`text-base font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h3>
+                {formRole !== "CUSTOMER" && (
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    isDark ? "bg-[#38b1f7]/10 border-[#38b1f7]/25 text-[#5fc0f9]" : "bg-sky-50 border-sky-200 text-sky-700"
+                  }`}>
+                    {formRole}
+                  </span>
+                )}
+              </div>
+              <p className={`text-xs mt-0.5 truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>{subtitle}</p>
+            </div>
           </div>
           <button 
             type="button" 
             onClick={onClose} 
-            className={`p-1.5 rounded-lg mt-0.5 transition-all hover:rotate-90 hover:scale-105 ${isDark ? "text-slate-400 hover:text-white hover:bg-white/[0.05]" : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"}`}
+            className={`p-2 rounded-xl transition-colors shrink-0 ${isDark ? "text-slate-400 hover:text-white hover:bg-white/[0.06]" : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"}`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -5704,24 +6031,20 @@ function UserModal({
                   showRole && (
                     <div className="admin-form-group">
                       <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Role</label>
-                      <select
+                      <AppSelect
                         value={formRole}
-                        onChange={e => setFormRole(e.target.value)}
-                        className={`admin-select ${isDark ? "admin-dark" : ""} h-11 text-sm rounded-lg border-slate-200 dark:border-slate-800`}
-                      >
-                        {roles && roles.length > 0 ? (
-                          roles.filter(r => r !== "CUSTOMER").map(r => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))
-                        ) : (
-                          <>
-                            <option value="AGENT">Agent — Support Representative</option>
-                            <option value="ADMIN">Admin — Full Access</option>
-                          </>
-                        )}
-                      </select>
+                        onChange={setFormRole}
+                        isDark={isDark}
+                        className="h-11"
+                        options={
+                          roles && roles.length > 0
+                            ? roles.filter(r => r !== "CUSTOMER").map(r => ({ value: r, label: r }))
+                            : [
+                                { value: "AGENT", label: "AGENT — Support Representative" },
+                                { value: "ADMIN", label: "ADMIN — Full Access" },
+                              ]
+                        }
+                      />
                     </div>
                   )
                 )}
@@ -5760,14 +6083,16 @@ function UserModal({
                 {showStatusToggle && (
                   <div className="admin-form-group">
                     <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Account Status</label>
-                    <select
+                    <AppSelect
                       value={formIsActive ? "true" : "false"}
-                      onChange={e => setFormIsActive(e.target.value === "true")}
-                      className={`admin-select ${isDark ? "admin-dark" : ""} h-11 text-sm rounded-lg border-slate-200 dark:border-slate-800`}
-                    >
-                      <option value="true">Active</option>
-                      <option value="false">Suspended</option>
-                    </select>
+                      onChange={val => setFormIsActive(val === "true")}
+                      isDark={isDark}
+                      className="h-11"
+                      options={[
+                        { value: "true", label: "Active" },
+                        { value: "false", label: "Disabled" },
+                      ]}
+                    />
                   </div>
                 )}
               </div>
@@ -5775,28 +6100,42 @@ function UserModal({
               {/* Assign Teams (Only if enabled) */}
               {showTeams && teams.length > 0 && (
                 <div className="admin-form-group">
-                  <label className={`admin-form-label ${isDark ? "admin-dark" : ""}`}>Assign to Teams</label>
-                  <div className={`border rounded-xl p-4 max-h-36 overflow-y-auto grid grid-cols-2 gap-3 ${
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className={`admin-form-label !mb-0 ${isDark ? "admin-dark" : ""}`}>Assign to Teams</label>
+                    <span className={`text-[11px] font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                      {formTeams.length} selected
+                    </span>
+                  </div>
+                  <div className={`border rounded-xl p-3 max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 ${
                     isDark 
-                      ? "border-slate-800 bg-slate-955/40" 
-                      : "border-slate-200 bg-slate-50/50"
+                      ? "border-white/[0.08] bg-slate-950/40" 
+                      : "border-slate-200 bg-slate-50/70"
                   }`}>
-                    {teams.map(t => (
-                      <label 
-                        key={t.id} 
-                        className={`flex items-center gap-2.5 text-sm cursor-pointer p-1.5 rounded-lg transition-all hover:bg-slate-100/50 dark:hover:bg-slate-800/40 ${
-                          isDark ? "text-slate-350" : "text-slate-700"
-                        }`}
-                      >
-                        <input 
-                          type="checkbox" 
-                          checked={formTeams.includes(t.id)} 
-                          onChange={() => setFormTeams(formTeams.includes(t.id) ? formTeams.filter(id => id !== t.id) : [...formTeams, t.id])} 
-                          className="rounded text-[#38b1f7] focus:ring-[#38b1f7] accent-[#38b1f7] w-4 h-4 cursor-pointer" 
-                        />
-                        <span className="truncate font-medium">{t.name}</span>
-                      </label>
-                    ))}
+                    {teams.map(t => {
+                      const checked = formTeams.includes(t.id);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setFormTeams(checked ? formTeams.filter(id => id !== t.id) : [...formTeams, t.id])}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs font-semibold text-left transition-all ${
+                            checked
+                              ? isDark
+                                ? "bg-[#38b1f7]/15 border-[#38b1f7]/50 text-white"
+                                : "bg-sky-50 border-[#38b1f7] text-sky-900"
+                              : isDark
+                                ? "bg-slate-900/60 border-white/[0.06] text-slate-300 hover:border-white/15"
+                                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <UsersRound className={`w-3.5 h-3.5 shrink-0 ${checked ? "text-[#38b1f7]" : "text-slate-400"}`} />
+                            <span className="truncate">{t.name}</span>
+                          </div>
+                          {checked && <Check className="w-3.5 h-3.5 text-[#38b1f7] shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -5908,10 +6247,17 @@ function TeamModal({
         style={{ maxHeight: "92vh", overflowY: "auto" }}
       >
         {/* Header */}
-        <div className={`flex items-start justify-between mb-6 pb-5 border-b ${isDark ? "border-white/[0.06]" : "border-slate-100"}`}>
-          <div>
-            <h3 className={`text-base font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h3>
-            <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>{subtitle}</p>
+        <div className={`flex items-center justify-between mb-6 pb-4 border-b ${isDark ? "border-white/[0.06]" : "border-slate-100"}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              isDark ? "bg-[#38b1f7]/15 text-[#38b1f7]" : "bg-sky-50 text-[#0c7fc0] border border-sky-200/80"
+            }`}>
+              <UsersRound className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className={`text-base font-bold ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h3>
+              <p className={`text-xs mt-0.5 truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>{subtitle}</p>
+            </div>
           </div>
           <button
             type="button"
@@ -5944,7 +6290,7 @@ function TeamModal({
             <textarea
               value={description}
               onChange={e => onDescriptionChange(e.target.value)}
-              placeholder="Describe the team's scope, routing rules, or SLA..."
+              placeholder="What does this team handle?"
               className={`admin-textarea ${isDark ? "admin-dark" : ""}`}
               rows={2}
             />
