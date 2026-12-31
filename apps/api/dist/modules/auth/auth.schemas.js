@@ -99,3 +99,16 @@ export const resetPasswordSchema = z.object({
         .max(128, "Password must be at most 128 characters")
         .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, "Password must contain at least one uppercase letter, one lowercase letter, and one number"),
 });
+// ---------------------------------------------------------------------------
+// Invitation Setup Password
+// ---------------------------------------------------------------------------
+export const setupPasswordSchema = z.object({
+    token: z
+        .string({ error: "Invitation token is required" })
+        .min(1, "Invitation token is required"),
+    password: z
+        .string({ error: "Password is required" })
+        .min(8, "Password must be at least 8 characters")
+        .max(128, "Password must be at most 128 characters")
+        .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, "Password must contain at least one uppercase letter, one lowercase letter, and one number"),
+});

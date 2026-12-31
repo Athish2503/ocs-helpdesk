@@ -1,4 +1,4 @@
-import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, requestOtpSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas.js";
+import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, requestOtpSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema, setupPasswordSchema } from "./auth.schemas.js";
 import * as AuthService from "./auth.service.js";
 // ---------------------------------------------------------------------------
 // Helper — uniform success response
@@ -151,11 +151,7 @@ export async function resetPasswordHandler(req, res, next) {
 }
 export async function setupPasswordHandler(req, res, next) {
     try {
-        const { token, password } = req.body;
-        if (!token || !password) {
-            res.status(400).json({ success: false, error: "Missing token or password" });
-            return;
-        }
+        const { token, password } = setupPasswordSchema.parse(req.body);
         const result = await AuthService.setupPassword(token, password);
         ok(res, result);
     }

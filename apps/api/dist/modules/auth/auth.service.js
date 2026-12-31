@@ -649,26 +649,27 @@ export async function setupPassword(token, passwordString) {
     }
     const passwordHash = await hashPassword(passwordString);
     await prisma.$transaction([
+        prisma.invitation.update({
+            where: { id: invitation.id, usedAt: null },
+            data: { usedAt: new Date(), temporaryPassword: null },
+        }),
         prisma.user.update({
             where: { id: user.id },
             data: {
                 passwordHash,
                 isActive: true,
-                emailVerified: true
-            }
+                emailVerified: true,
+            },
         }),
-        prisma.invitation.update({
-            where: { id: invitation.id },
-            data: { usedAt: new Date() }
-        }),
+        prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
         prisma.auditLog.create({
             data: {
                 action: "PASSWORD_SETUP",
                 entity: "User",
                 entityId: user.id,
-                payload: JSON.stringify({ invitationId: invitation.id, timestamp: new Date() })
-            }
-        })
+                payload: JSON.stringify({ invitationId: invitation.id, timestamp: new Date() }),
+            },
+        }),
     ]);
     return { email: invitation.email };
 }

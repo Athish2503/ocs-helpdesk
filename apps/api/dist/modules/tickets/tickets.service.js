@@ -218,7 +218,11 @@ export async function listTickets(user) {
     if (user.role === "CUSTOMER") {
         where.customerId = user.id;
     }
-    else if (user.role === "AGENT" || user.role === "SUPPORT_L1" || user.role === "SUPPORT_L2" || user.role === "BILLING") {
+    else if (user.role === "AGENT" ||
+        user.role === "SUPERVISOR" ||
+        user.role === "SUPPORT_L1" ||
+        user.role === "SUPPORT_L2" ||
+        user.role === "BILLING") {
         // ABAC Filter: Agents can see tickets assigned to them, tickets in their teams, or unassigned tickets.
         where.OR = [
             { agentId: user.id },
@@ -366,7 +370,11 @@ export async function getTicketById(id, user) {
             throw error;
         }
     }
-    else if (user.role === "AGENT" || user.role === "SUPPORT_L1" || user.role === "SUPPORT_L2" || user.role === "BILLING") {
+    else if (user.role === "AGENT" ||
+        user.role === "SUPERVISOR" ||
+        user.role === "SUPPORT_L1" ||
+        user.role === "SUPPORT_L2" ||
+        user.role === "BILLING") {
         const isAssignedAgent = ticket.agentId === user.id;
         let isTeamMember = false;
         if (ticket.teamId) {
@@ -378,7 +386,7 @@ export async function getTicketById(id, user) {
             });
             isTeamMember = !!teamMembership;
         }
-        const isUnassigned = !ticket.teamId;
+        const isUnassigned = !ticket.teamId && !ticket.agentId;
         if (!isAssignedAgent && !isTeamMember && !isUnassigned) {
             const error = new Error("Access denied: You do not belong to the team assigned to this ticket");
             error.statusCode = 403;
@@ -394,7 +402,12 @@ export async function addTicketMessage(ticketId, input, senderId, user) {
     // Verify ticket exists and user has access (triggers getTicketById checks)
     const ticket = await getTicketById(ticketId, user);
     // If sender is staff and firstResponseAt is not set, set it now
-    const isStaff = user.role === "ADMIN" || user.role === "AGENT" || user.role === "SUPPORT_L1" || user.role === "SUPPORT_L2" || user.role === "BILLING";
+    const isStaff = user.role === "ADMIN" ||
+        user.role === "SUPERVISOR" ||
+        user.role === "AGENT" ||
+        user.role === "SUPPORT_L1" ||
+        user.role === "SUPPORT_L2" ||
+        user.role === "BILLING";
     if (isStaff && !ticket.firstResponseAt) {
         await prisma.ticket.update({
             where: { id: ticketId },
@@ -443,7 +456,12 @@ export async function updateTicket(id, inputRaw, user) {
             throw error;
         }
     }
-    const isStaff = user.role === "ADMIN" || user.role === "AGENT" || user.role === "SUPPORT_L1" || user.role === "SUPPORT_L2" || user.role === "BILLING";
+    const isStaff = user.role === "ADMIN" ||
+        user.role === "SUPERVISOR" ||
+        user.role === "AGENT" ||
+        user.role === "SUPPORT_L1" ||
+        user.role === "SUPPORT_L2" ||
+        user.role === "BILLING";
     // Customer restrictions
     if (!isStaff) {
         if (input.priority) {

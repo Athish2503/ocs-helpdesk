@@ -23,12 +23,11 @@ export const UPLOAD_CONFIG = {
     destination: path.join(UPLOADS_BASE_DIR, "ticket-attachments"),
     maxFileSize: 20 * 1024 * 1024, // 20MB — tickets may include PDFs, docs, etc.
     allowedMimeTypes: [
-      // Images
+      // Images (SVG excluded to prevent stored XSS)
       "image/jpeg",
       "image/png",
       "image/gif",
       "image/webp",
-      "image/svg+xml",
       // Documents
       "application/pdf",
       "application/msword",
@@ -43,7 +42,7 @@ export const UPLOAD_CONFIG = {
       "application/x-rar-compressed",
     ],
     allowedExtensions: [
-      ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg",
+      ".jpg", ".jpeg", ".png", ".gif", ".webp",
       ".pdf",
       ".doc", ".docx",
       ".xls", ".xlsx",

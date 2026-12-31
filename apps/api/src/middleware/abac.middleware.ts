@@ -23,7 +23,13 @@ export async function canAccessTicket(
     return ticket.customerId === userId;
   }
 
-  if (userRole === "AGENT" || userRole === "SUPPORT_L1" || userRole === "SUPPORT_L2" || userRole === "BILLING") {
+  if (
+    userRole === "AGENT" ||
+    userRole === "SUPERVISOR" ||
+    userRole === "SUPPORT_L1" ||
+    userRole === "SUPPORT_L2" ||
+    userRole === "BILLING"
+  ) {
     // Assigned agent check
     if (ticket.agentId === userId) return true;
 
@@ -38,8 +44,8 @@ export async function canAccessTicket(
       return !!teamMembership;
     }
 
-    // Unassigned tickets can be seen by all agents
-    return true;
+    // Unassigned tickets (no agent and no team) can be seen by all staff
+    return !ticket.agentId;
   }
 
   return false;
@@ -65,7 +71,15 @@ export async function canAccessArticle(
 
   if (article.isPublished) {
     if (!article.isInternal) return true; // Public
-    return !!(userRole && (userRole === "ADMIN" || userRole === "AGENT" || userRole === "SUPPORT_L1" || userRole === "SUPPORT_L2" || userRole === "BILLING")); // Internal
+    return !!(
+      userRole &&
+      (userRole === "ADMIN" ||
+        userRole === "SUPERVISOR" ||
+        userRole === "AGENT" ||
+        userRole === "SUPPORT_L1" ||
+        userRole === "SUPPORT_L2" ||
+        userRole === "BILLING")
+    ); // Internal
   }
 
   // Drafts are only accessible by admins or the author (checked above)

@@ -14,19 +14,61 @@ import { setupSwagger } from "./config/swagger.js";
 
 const app = express();
 
+// Trust reverse proxy (Nginx) for accurate req.ip & req.secure
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
 // ---------------------------------------------------------------------------
 // Global middleware
 // ---------------------------------------------------------------------------
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const allowedOrigins = new Set(
+  [
+    process.env["FRONTEND_URL"],
+    ...(process.env["ALLOWED_ORIGINS"]?.split(",").map((o) => o.trim()) || []),
+    ...(process.env["NODE_ENV"] !== "production"
+      ? ["http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000", "http://127.0.0.1:3001"]
+      : []),
+  ].filter((v): v is string => Boolean(v))
+);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow non-browser / server-to-server requests without Origin header
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.has(origin) || allowedOrigins.has("*")) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS policy: Origin not allowed"));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Signature", "X-Timestamp", "X-CRM-Signature"],
+  })
+);
+
+// Global security headers
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (req.secure) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
+
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 // KB article images are public (they appear in the public-facing knowledge base).
 // Ticket attachments must ONLY be served through the authenticated API endpoint.
 // DO NOT add a blanket "/uploads" static route — it would expose ticket files without auth.
 app.use("/uploads/kb", express.static("uploads/kb"));
 
-// Swagger documentation
-setupSwagger(app);
+// Swagger documentation (disabled in production unless explicitly enabled)
+if (process.env["NODE_ENV"] !== "production" || process.env["ENABLE_SWAGGER"] === "true") {
+  setupSwagger(app);
+}
 
 // ---------------------------------------------------------------------------
 // Health check

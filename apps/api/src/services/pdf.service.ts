@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import puppeteer from "puppeteer-core";
 // @ts-expect-error sharp 0.35 exports map lacks types entry
 import sharp from "sharp";
+import { sanitizeHTML } from "../utils/securityHelper.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -134,7 +135,7 @@ export async function renderArticlePrintHtml(data: ArticlePdfData): Promise<stri
     .replace("{{author}}", escapeHtml(data.authorName || "Support Team"))
     .replace("{{publishedDate}}", escapeHtml(formatDate(data.createdAt)))
     .replace("{{updatedDate}}", escapeHtml(formatDate(data.updatedAt)))
-    .replace("{{content}}", data.content || "")
+    .replace("{{content}}", sanitizeHTML(data.content || ""))
     .replace("{{tagsBlock}}", tagsBlock);
 }
 
@@ -158,6 +159,17 @@ export async function generateArticlePdf(data: ArticlePdfData): Promise<Buffer> 
 
   try {
     const page = await browser.newPage();
+    // Prevent SSRF, local file access, and script execution inside headless browser
+    await page.setJavaScriptEnabled(false);
+    await page.setRequestInterception(true);
+    page.on("request", (req) => {
+      const url = req.url();
+      if (url.startsWith("data:") || url === "about:blank") {
+        req.continue();
+      } else {
+        req.abort();
+      }
+    });
     await page.setContent(html, { waitUntil: "load" });
 
     const pdfUint8 = await page.pdf({

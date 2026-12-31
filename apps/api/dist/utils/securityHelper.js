@@ -43,9 +43,14 @@ export function sanitizeHTML(content) {
         /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
         /<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi,
         /<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi,
-        /<embed\b[^*]*>/gi,
-        /on\w+\s*=\s*["'][^"']*["']/gi, // Event handlers
+        /<embed\b[^>]*>/gi,
+        /<svg\b[^<]*(?:(?!<\/svg>)<[^<]*)*<\/svg>/gi,
+        /<base\b[^>]*>/gi,
+        /<meta\b[^>]*>/gi,
+        /<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi,
+        /\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, // Quoted or unquoted event handlers
         /javascript:/gi,
+        /vbscript:/gi,
         /data:text\/html/gi,
     ];
     let sanitized = content;

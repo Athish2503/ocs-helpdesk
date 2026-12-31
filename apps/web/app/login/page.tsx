@@ -62,7 +62,7 @@ export default function LoginPage() {
       role = decoded?.role || "CUSTOMER";
     }
 
-    if (role === "ADMIN" || role === "SUPPORT_L1" || role === "SUPPORT_L2" || role === "BILLING" || role === "AGENT") {
+    if (role === "ADMIN" || role === "SUPERVISOR" || role === "SUPPORT_L1" || role === "SUPPORT_L2" || role === "BILLING" || role === "AGENT") {
       router.push("/admin/dashboard");
     } else {
       router.push("/customer/dashboard");

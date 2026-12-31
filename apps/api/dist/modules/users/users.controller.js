@@ -1,4 +1,4 @@
-import { createUserSchema, updateUserSchema } from "./users.schemas.js";
+import { createUserSchema, updateUserSchema, updateProfileSchema, updateCustomerCreditsSchema } from "./users.schemas.js";
 import * as UsersService from "./users.service.js";
 import * as crmService from "../../services/crm.service.js";
 import * as AuthService from "../auth/auth.service.js";
@@ -64,7 +64,7 @@ export async function updateUserHandler(req, res, next) {
 export async function updateProfileHandler(req, res, next) {
     try {
         const userId = req.user.id;
-        const { name, password } = req.body;
+        const { name, password } = updateProfileSchema.parse(req.body);
         const user = await UsersService.updateProfile(userId, { name, password });
         ok(res, { user });
     }
@@ -100,7 +100,7 @@ export async function getMyCreditsHandler(req, res, next) {
 export async function updateCustomerCreditsHandler(req, res, next) {
     try {
         const id = req.params.id; // customer user ID
-        const { allocatedHours, description } = req.body;
+        const { allocatedHours, description } = updateCustomerCreditsSchema.parse(req.body);
         const user = await prisma.user.findUnique({
             where: { id },
             select: { crmCustomerId: true }
@@ -270,6 +270,13 @@ export async function updateRolePermissionsHandler(req, res, next) {
             return;
         }
         const trimmedRole = role.trim();
+        if (trimmedRole === "ADMIN" && !permissions.includes("manage_permissions")) {
+            res.status(400).json({
+                success: false,
+                error: { message: "Cannot remove manage_permissions from ADMIN role" },
+            });
+            return;
+        }
         const record = await prisma.rolePermission.upsert({
             where: { role: trimmedRole },
             update: { permissions },

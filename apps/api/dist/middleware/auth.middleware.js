@@ -13,8 +13,8 @@ export function requireAuth(req, res, next) {
     const authHeader = req.headers["authorization"];
     // SSE connections (EventSource) cannot set custom headers.
     // Allow token via query parameter ?t= exclusively for SSE streaming endpoints.
-    // This is safe because SSE is a GET endpoint and the token is short-lived (15 min).
-    const queryToken = req.query.t || null;
+    const isSseEndpoint = (req.originalUrl || req.path || "").split("?")[0].endsWith("/events");
+    const queryToken = isSseEndpoint ? (req.query.t || null) : null;
     if (!authHeader?.startsWith("Bearer ") && !queryToken) {
         res.status(401).json({
             success: false,

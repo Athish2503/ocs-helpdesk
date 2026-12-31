@@ -1,2 +1,9 @@
 node_modules/
 .turbo/
+.env
+.env.production
+.env.*.local
+logs/
+dist/
+.next/
+apps/api/uploads/

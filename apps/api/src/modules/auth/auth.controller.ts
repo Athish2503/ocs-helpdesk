@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, requestOtpSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas.js";
+import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, requestOtpSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema, setupPasswordSchema } from "./auth.schemas.js";
 import * as AuthService from "./auth.service.js";
 
 // ---------------------------------------------------------------------------
@@ -166,11 +166,7 @@ export async function resetPasswordHandler(req: Request, res: Response, next: Ne
 
 export async function setupPasswordHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const { token, password } = req.body;
-    if (!token || !password) {
-      res.status(400).json({ success: false, error: "Missing token or password" });
-      return;
-    }
+    const { token, password } = setupPasswordSchema.parse(req.body);
     const result = await AuthService.setupPassword(token, password);
     ok(res, result);
   } catch (err) {

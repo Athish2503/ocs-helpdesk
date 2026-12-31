@@ -15,22 +15,44 @@ import {
   verifyInvitationTokenHandler,
 } from "./auth.controller.js";
 import { requireAuth } from "../../middleware/auth.middleware.js";
+import { createRateLimiter } from "../../middleware/rateLimit.middleware.js";
 
 const router = Router();
 
+// Strict rate limiters to prevent brute-force & email bombing
+const authVerifyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 15,
+  keyPrefix: "auth-verify",
+  message: "Too many authentication attempts. Please try again in 15 minutes.",
+});
+
+const authEmailRequestLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5,
+  keyPrefix: "auth-email",
+  message: "Too many verification requests. Please wait before requesting another.",
+});
+
+const authRefreshLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  keyPrefix: "auth-refresh",
+});
+
 // Public routes
-router.post("/register", registerHandler);
-router.post("/login", loginHandler);
-router.post("/refresh", refreshHandler);
+router.post("/register", authVerifyLimiter, registerHandler);
+router.post("/login", authVerifyLimiter, loginHandler);
+router.post("/refresh", authRefreshLimiter, refreshHandler);
 router.post("/logout", logoutHandler);
-router.post("/magic-link", requestMagicLinkHandler);
-router.post("/magic-login", magicLoginHandler);
-router.post("/otp/request", requestEmailOtpHandler);
-router.post("/otp/verify", verifyEmailOtpHandler);
-router.post("/forgot-password", forgotPasswordHandler);
-router.post("/reset-password", resetPasswordHandler);
-router.get("/invitation/verify-token", verifyInvitationTokenHandler);
-router.post("/invitation/setup-password", setupPasswordHandler);
+router.post("/magic-link", authEmailRequestLimiter, requestMagicLinkHandler);
+router.post("/magic-login", authVerifyLimiter, magicLoginHandler);
+router.post("/otp/request", authEmailRequestLimiter, requestEmailOtpHandler);
+router.post("/otp/verify", authVerifyLimiter, verifyEmailOtpHandler);
+router.post("/forgot-password", authEmailRequestLimiter, forgotPasswordHandler);
+router.post("/reset-password", authVerifyLimiter, resetPasswordHandler);
+router.get("/invitation/verify-token", authVerifyLimiter, verifyInvitationTokenHandler);
+router.post("/invitation/setup-password", authVerifyLimiter, setupPasswordHandler);
 
 
 // Protected routes (requires a valid access token)

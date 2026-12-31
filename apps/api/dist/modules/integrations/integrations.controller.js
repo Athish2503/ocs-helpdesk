@@ -31,7 +31,15 @@ export async function handleCrmWebhook(req, res, next) {
         return;
     }
     // Verify HMAC: Compute HMAC-SHA256 of timestamp + "." + JSON.stringify(body)
-    const secret = process.env.CRM_WEBHOOK_SECRET || "dev-crm-secret-key-change-me";
+    const secret = process.env.CRM_WEBHOOK_SECRET ||
+        (process.env.NODE_ENV === "development" ? "dev-crm-secret-key-change-me" : "");
+    if (!secret) {
+        res.status(500).json({
+            success: false,
+            error: { code: "CONFIG_ERROR", message: "CRM_WEBHOOK_SECRET is not configured" },
+        });
+        return;
+    }
     const rawMessage = timestampHeader + "." + JSON.stringify(req.body);
     const computedSignature = crypto.createHmac("sha256", secret).update(rawMessage).digest("hex");
     try {

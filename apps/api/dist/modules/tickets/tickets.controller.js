@@ -5,6 +5,7 @@ import * as TicketsService from "./tickets.service.js";
 import { sseManager } from "../../services/sse.service.js";
 import { prisma } from "../../config/prisma.js";
 import { UPLOADS_BASE_DIR } from "../../middleware/uploadMiddleware.js";
+import { canAccessTicket } from "../../middleware/abac.middleware.js";
 function ok(res, data, statusCode = 200) {
     res.status(statusCode).json({ success: true, data });
 }
@@ -170,6 +171,12 @@ export async function uploadTicketAttachmentHandler(req, res, next) {
             res.status(404).json({ success: false, error: { message: "Ticket not found" } });
             return;
         }
+        const allowed = await canAccessTicket(req.user.id, req.user.role, id);
+        if (!allowed) {
+            fs.unlink(req.file.path, () => { });
+            res.status(403).json({ success: false, error: { message: "Access denied to this ticket" } });
+            return;
+        }
         // Store relative path from uploads base dir (portable across environments)
         // e.g. "ticket-attachments/ticket-1234567890-filename.pdf"
         const relativePath = path.relative(path.resolve(UPLOADS_BASE_DIR), path.resolve(req.file.path)).replace(/\\/g, "/"); // normalize to forward slashes
@@ -247,6 +254,7 @@ export async function downloadTicketAttachmentHandler(req, res, next) {
             }
         }
         else if (user.role === "AGENT" ||
+            user.role === "SUPERVISOR" ||
             user.role === "SUPPORT_L1" ||
             user.role === "SUPPORT_L2" ||
             user.role === "BILLING") {
