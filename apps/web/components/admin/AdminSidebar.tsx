@@ -148,9 +148,18 @@ export default function AdminSidebar({
         `}
       >
         {/* ── Brand Header ─────────────────────────────────────────── */}
-        <div className="flex items-center justify-between px-4 py-4 border-b border-inherit h-[64px] shrink-0">
-          <div className="flex items-center gap-2 overflow-hidden min-w-0">
-            <OcsLogo className="h-7 w-auto shrink-0" color="#38b1f7" />
+        <div
+          className={`flex border-b border-inherit shrink-0 ${
+            isCollapsed && !isMobileOpen
+              ? "flex-col items-center justify-center gap-2 px-2 py-3"
+              : "items-center justify-between px-4 py-4 h-[64px]"
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <OcsLogo
+              className={isCollapsed && !isMobileOpen ? "h-5 w-auto shrink-0" : "h-7 w-auto shrink-0"}
+              color="#38b1f7"
+            />
             {(!isCollapsed || isMobileOpen) && (
               <>
                 <span className="text-slate-400 dark:text-slate-650 font-light text-lg">|</span>
@@ -253,6 +262,7 @@ interface NavItemProps {
 function NavItem({ item, active, collapsed, isDark, onClick }: NavItemProps) {
   const Icon = item.icon;
   const [showTooltip, setShowTooltip] = useState(false);
+  const tooltipId = `sidebar-tooltip-${item.id}`;
 
   return (
     <div 
@@ -261,9 +271,14 @@ function NavItem({ item, active, collapsed, isDark, onClick }: NavItemProps) {
       onMouseLeave={() => setShowTooltip(false)}
     >
       <button
+        type="button"
         onClick={onClick}
+        onFocus={() => setShowTooltip(true)}
+        onBlur={() => setShowTooltip(false)}
+        title={collapsed ? item.label : undefined}
         aria-label={item.label}
         aria-current={active ? "page" : undefined}
+        aria-describedby={collapsed && showTooltip ? tooltipId : undefined}
         className={`
           admin-nav-item w-full
           ${active ? "admin-nav-item-active" : ""}
@@ -282,7 +297,9 @@ function NavItem({ item, active, collapsed, isDark, onClick }: NavItemProps) {
       </button>
 
       {collapsed && showTooltip && (
-        <div 
+        <div
+          id={tooltipId}
+          role="tooltip"
           className={`absolute left-[54px] z-50 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-xl whitespace-nowrap pointer-events-none tooltip-premium-animate ${
             isDark 
               ? "bg-[#0c1525]/95 border-white/[0.08] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.6)]" 

@@ -422,8 +422,10 @@ export default function AdminDashboard() {
   const [clientDetailLoading, setClientDetailLoading] = useState(false);
   const [clientActiveTab, setClientActiveTab] = useState<"profile" | "contact" | "domains" | "services" | "subscriptions" | "tickets" | "sla" | "audit">("profile");
 
-  // Client list filter state
-  const [clientFilter, setClientFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED" | "PENDING" | "CRM">("ALL");
+  // Client list filter & bulk selection state
+  const [clientFilter, setClientFilter] = useState<"ALL" | "NOT_INVITED" | "INVITED" | "ACTIVE" | "DISABLED" | "UNSYNCED">("ALL");
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
+  const [bulkInviting, setBulkInviting] = useState(false);
 
   // Bulk import state
   const [importingCrm, setImportingCrm] = useState(false);
@@ -450,6 +452,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     setClientCurrentPage(1);
+    setSelectedClientIds([]);
   }, [userSearch, clientFilter]);
 
   useEffect(() => {
@@ -608,6 +611,100 @@ export default function AdminDashboard() {
       toast.error("Failed to connect to CRM import endpoint.");
     } finally {
       setImportingCrm(false);
+    }
+  };
+
+  type CustomerAccountStatus = "Not invited" | "Invited" | "Active" | "Disabled";
+
+  const getCustomerAccountStatus = (u: any): CustomerAccountStatus => {
+    if (!u?.emailVerified) {
+      const latestInv = u?.crmCustomer?.invitations?.[0];
+      return latestInv ? "Invited" : "Not invited";
+    }
+    return u?.isActive ? "Active" : "Disabled";
+  };
+
+  const getCustomerStatusBadgeClass = (status: CustomerAccountStatus, dark: boolean) => {
+    switch (status) {
+      case "Active":
+        return dark
+          ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+          : "bg-emerald-50 border-emerald-200 text-emerald-800";
+      case "Invited":
+        return dark
+          ? "bg-amber-500/15 border-amber-500/30 text-amber-300"
+          : "bg-amber-50 border-amber-200 text-amber-800";
+      case "Disabled":
+        return dark
+          ? "bg-red-500/15 border-red-500/30 text-red-300"
+          : "bg-red-50 border-red-200 text-red-800";
+      case "Not invited":
+      default:
+        return dark
+          ? "bg-slate-800 border-slate-700 text-slate-300"
+          : "bg-slate-100 border-slate-200 text-slate-700";
+    }
+  };
+
+  const handleBulkSendInvitations = async (allClients: UserProfile[]) => {
+    if (bulkInviting || selectedClientIds.length === 0) return;
+
+    const selectedUsers = allClients.filter(u => selectedClientIds.includes(u.id));
+    const eligibleUsers = selectedUsers.filter(u => {
+      const status = getCustomerAccountStatus(u);
+      return !!u.crmCustomerId && (status === "Not invited" || status === "Invited");
+    });
+
+    if (eligibleUsers.length === 0) {
+      toast.info("None of the selected customers are eligible for a setup link (must be CRM-synced and Not invited or Invited).");
+      return;
+    }
+
+    const skipped = selectedUsers.length - eligibleUsers.length;
+    const confirmMsg = skipped > 0
+      ? `Send setup links to ${eligibleUsers.length} eligible customer(s)? (${skipped} selected account(s) will be skipped because they are already Active, Disabled, or not CRM-synced.)`
+      : `Send setup links to ${eligibleUsers.length} selected customer(s)?`;
+
+    const confirmed = await dialog.confirm(confirmMsg, "Send Setup Links");
+    if (!confirmed) return;
+
+    setBulkInviting(true);
+    let sent = 0;
+    let failed = 0;
+
+    try {
+      for (const u of eligibleUsers) {
+        try {
+          const res = await fetchWithAuth(`/users/${u.id}/invite`, {
+            method: "POST",
+            body: JSON.stringify({ generateTempPassword: false }),
+          });
+          if (res.ok) {
+            sent++;
+          } else {
+            failed++;
+          }
+        } catch {
+          failed++;
+        }
+      }
+
+      if (sent > 0) {
+        toast.success(`Setup links sent to ${sent} customer(s)${failed > 0 ? ` (${failed} failed)` : ""}.`);
+      } else {
+        toast.error(`Failed to send setup links (${failed} failed).`);
+      }
+
+      setSelectedClientIds([]);
+      const usersRes = await fetchWithAuth("/users");
+      if (usersRes.ok) {
+        setUsers((await usersRes.json()).data.users);
+      }
+      if (selectedClientView && eligibleUsers.some(u => u.id === selectedClientView.id)) {
+        await handleSelectClient(selectedClientView);
+      }
+    } finally {
+      setBulkInviting(false);
     }
   };
 
@@ -1415,10 +1512,32 @@ export default function AdminDashboard() {
     }
   };
 
+  const isToday = (dateVal: string) => new Date(dateVal).toDateString() === new Date().toDateString();
+
+  const formatRelativeAge = (dateVal: string) => {
+    const diffMs = Math.max(0, Date.now() - new Date(dateVal).getTime());
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    if (days < 30) return `${days}d ago`;
+    return new Date(dateVal).toLocaleDateString();
+  };
+
   // Derived data
   const filteredTickets = tickets
     .filter(t => {
-      if (ticketStatusFilter !== "ALL" && t.status !== ticketStatusFilter) return false;
+      if (ticketStatusFilter === "UNASSIGNED") {
+        if (t.agent || t.status === "RESOLVED" || t.status === "CLOSED") return false;
+      } else if (ticketStatusFilter === "PENDING") {
+        if (t.status !== "OPEN" && t.status !== "IN_PROGRESS") return false;
+      } else if (ticketStatusFilter === "RESOLVED_TODAY") {
+        if (t.status !== "RESOLVED" || !isToday(t.updatedAt || t.createdAt)) return false;
+      } else if (ticketStatusFilter !== "ALL" && t.status !== ticketStatusFilter) {
+        return false;
+      }
       if (ticketPriorityFilter !== "ALL" && t.priority !== ticketPriorityFilter) return false;
       if (ticketCategoryFilter !== "ALL" && t.category.id !== ticketCategoryFilter) return false;
 
@@ -1525,172 +1644,265 @@ export default function AdminDashboard() {
         {/* ══════════════════════════════════════════════════════════
             TAB: OVERVIEW
         ══════════════════════════════════════════════════════════ */}
-        {activeTab === "overview" && (
-          <div className="space-y-6">
-            {/* Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatCard
-                label="Total Tickets"
-                value={tickets.length}
-                icon={<Ticket className="w-5 h-5" />}
-                iconBg="bg-blue-50 text-blue-600"
-                iconBgDark="bg-blue-500/10 text-blue-400"
-                isDark={isDark}
-              />
-              <StatCard
-                label="Pending"
-                value={tickets.filter(t => t.status === "OPEN" || t.status === "IN_PROGRESS").length}
-                icon={<Clock className="w-5 h-5" />}
-                iconBg="bg-amber-50 text-amber-600"
-                iconBgDark="bg-amber-500/10 text-amber-400"
-                isDark={isDark}
-                highlight
-              />
-              <StatCard
-                label="Active Teams"
-                value={teams.length}
-                icon={<Layers className="w-5 h-5" />}
-                iconBg="bg-indigo-50 text-indigo-600"
-                iconBgDark="bg-indigo-500/10 text-indigo-400"
-                isDark={isDark}
-              />
-              <StatCard
-                label="KB Articles"
-                value={kbArticles.length}
-                icon={<BookOpen className="w-5 h-5" />}
-                iconBg="bg-emerald-50 text-emerald-600"
-                iconBgDark="bg-emerald-500/10 text-emerald-400"
-                isDark={isDark}
-              />
-            </div>
+        {activeTab === "overview" && (() => {
+          const unassignedTickets = tickets.filter(t => !t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED");
+          const inProgressTickets = tickets.filter(t => t.status === "IN_PROGRESS" || (!!t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED"));
+          const pendingTickets = tickets.filter(t => t.status === "OPEN" || t.status === "IN_PROGRESS");
+          const resolvedTodayTickets = tickets.filter(t => t.status === "RESOLVED" && isToday(t.updatedAt || t.createdAt));
 
-            {/* Overview grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              <div className="lg:col-span-2 space-y-5">
-                {/* 1. Unassigned Queue Card */}
-                <div className={`admin-card p-5 space-y-4 ${isDark ? "admin-dark" : ""}`}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <h2 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>Unassigned Queue</h2>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        isDark ? "bg-amber-950/40 text-amber-400 border-amber-500/20" : "bg-amber-50 text-amber-700 border-amber-200"
-                      }`}>
-                        Action Required
+          const openFilteredTickets = (statusFilter: string) => {
+            setTicketSearch("");
+            setTicketPriorityFilter("ALL");
+            setTicketCategoryFilter("ALL");
+            setTicketStatusFilter(statusFilter);
+            setSelectedTicket(null);
+            setActiveTab("tickets");
+          };
+
+          const overviewCards = [
+            {
+              label: "Unassigned",
+              value: unassignedTickets.length,
+              filter: "UNASSIGNED",
+              highlight: unassignedTickets.length > 0,
+              accent: unassignedTickets.length > 0
+                ? isDark ? "border-amber-500/40 bg-amber-500/10" : "border-amber-300 bg-amber-50/70"
+                : "",
+              valueColor: unassignedTickets.length > 0
+                ? isDark ? "text-amber-300" : "text-amber-800"
+                : isDark ? "text-white" : "text-slate-900",
+              icon: <AlertCircle className={`w-4 h-4 ${unassignedTickets.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-400"}`} />,
+            },
+            {
+              label: "In progress",
+              value: inProgressTickets.length,
+              filter: "IN_PROGRESS",
+              highlight: false,
+              accent: "",
+              valueColor: isDark ? "text-sky-300" : "text-[#085F90]",
+              icon: <Clock className="w-4 h-4 text-[#0D7FC0] dark:text-sky-400" />,
+            },
+            {
+              label: "Pending",
+              value: pendingTickets.length,
+              filter: "PENDING",
+              highlight: false,
+              accent: "",
+              valueColor: isDark ? "text-white" : "text-slate-900",
+              icon: <Ticket className="w-4 h-4 text-slate-600 dark:text-slate-300" />,
+            },
+            {
+              label: "Resolved today",
+              value: resolvedTodayTickets.length,
+              filter: "RESOLVED_TODAY",
+              highlight: false,
+              accent: "",
+              valueColor: isDark ? "text-emerald-300" : "text-emerald-700",
+              icon: <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+            },
+          ];
+
+          return (
+            <div className="space-y-4">
+              {/* Top-right Create ticket CTA */}
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateTicketInitialCustomerId("");
+                    setShowCreateTicketModal(true);
+                  }}
+                  className="admin-btn admin-btn-primary text-xs font-semibold px-3.5 py-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  Create ticket
+                </button>
+              </div>
+
+              {/* 4 Compact Clickable Summary Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {overviewCards.map(card => (
+                  <button
+                    key={card.label}
+                    type="button"
+                    onClick={() => openFilteredTickets(card.filter)}
+                    className={`admin-card ${isDark ? "admin-dark" : ""} p-4 text-left transition-all hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38b1f7] ${card.accent}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-xs font-semibold ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                        {card.label}
+                      </span>
+                      {card.icon}
+                    </div>
+                    <div className="mt-2 flex items-baseline justify-between">
+                      <span className={`text-2xl font-bold tabular-nums ${card.valueColor}`}>
+                        {card.value}
+                      </span>
+                      <span className={`text-[11px] font-semibold flex items-center gap-0.5 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                        View <ArrowUpRight className="w-3 h-3" />
                       </span>
                     </div>
-                    <span className={`text-xs font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                      {tickets.filter(t => !t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED").length} unassigned
-                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Secondary Metrics Row */}
+              <div className={`flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 rounded-xl border text-xs ${
+                isDark ? "bg-white/[0.02] border-white/[0.07] text-slate-300" : "bg-white border-slate-200/80 text-slate-700"
+              }`}>
+                <div className="flex items-center gap-1.5">
+                  <Ticket className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  <span className={isDark ? "text-slate-400" : "text-slate-600"}>Total tickets:</span>
+                  <span className="font-bold tabular-nums">{tickets.length}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  <span className={isDark ? "text-slate-400" : "text-slate-600"}>Active teams:</span>
+                  <span className="font-bold tabular-nums">{teams.length}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  <span className={isDark ? "text-slate-400" : "text-slate-600"}>KB articles:</span>
+                  <span className="font-bold tabular-nums">{kbArticles.length}</span>
+                </div>
+              </div>
+
+              {/* Full-Width Queues (stack on narrow screens) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {/* 1. Unassigned Queue */}
+                <div className={`admin-card ${isDark ? "admin-dark" : ""} overflow-hidden flex flex-col`}>
+                  <div className={`px-5 py-3.5 border-b flex items-center justify-between gap-2 ${isDark ? "border-white/[0.06]" : "border-slate-200/80"}`}>
+                    <div className="flex items-center gap-2">
+                      <h2 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>Unassigned</h2>
+                      {unassignedTickets.length > 0 && (
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          isDark ? "bg-amber-950/60 text-amber-300 border-amber-500/30" : "bg-amber-50 text-amber-800 border-amber-300"
+                        }`}>
+                          Action required
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openFilteredTickets("UNASSIGNED")}
+                      className={`text-xs font-semibold hover:underline ${isDark ? "text-slate-300" : "text-slate-700"}`}
+                    >
+                      {unassignedTickets.length} unassigned
+                    </button>
                   </div>
-                  <div className={`divide-y overflow-y-auto max-h-56 ${isDark ? "divide-white/[0.04]" : "divide-slate-100"}`}>
-                    {tickets.filter(t => !t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED").length === 0 ? (
-                      <EmptyState icon={<CheckCircle className="w-8 h-8" />} title="All caught up!" description="No unassigned tickets right now." isDark={isDark} />
-                    ) : (
-                      tickets.filter(t => !t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED").map(t => (
-                        <div
+
+                  {unassignedTickets.length === 0 ? (
+                    <div className="px-5 py-5 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className={isDark ? "text-slate-300" : "text-slate-700"}>
+                          All caught up — no unassigned tickets.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreateTicketInitialCustomerId("");
+                          setShowCreateTicketModal(true);
+                        }}
+                        className={`font-semibold hover:underline shrink-0 ${isDark ? "text-[#5fc0f9]" : "text-[#085F90]"}`}
+                      >
+                        Create ticket
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={`divide-y overflow-y-auto max-h-80 ${isDark ? "divide-white/[0.05]" : "divide-slate-100"}`}>
+                      {unassignedTickets.map(t => (
+                        <button
                           key={t.id}
+                          type="button"
                           onClick={() => { setActiveTab("tickets"); selectTicket(t); }}
-                          className={`flex items-center justify-between py-3 px-2 rounded-lg cursor-pointer transition-colors ${isDark ? "hover:bg-white/[0.03]" : "hover:bg-slate-50"}`}
+                          className={`w-full text-left flex items-center justify-between gap-3 px-5 py-3 transition-colors ${isDark ? "hover:bg-white/[0.03]" : "hover:bg-slate-50"}`}
                         >
-                          <div className="space-y-1 min-w-0 flex-1 mr-4">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-mono text-xs font-black text-[#38b1f7] bg-[#38b1f7]/10 dark:bg-[#38b1f7]/15 px-1.5 py-0.5 rounded border border-[#38b1f7]/30 shrink-0">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
+                                isDark ? "text-[#5fc0f9] bg-[#38b1f7]/15 border-[#38b1f7]/30" : "text-[#085F90] bg-[#F0FAFF] border-[#B3E7FD]"
+                              }`}>
                                 #TK-{t.id.slice(0, 8).toUpperCase()}
                               </span>
-                              <p className={`text-sm font-medium truncate ${isDark ? "text-slate-200" : "text-slate-800"}`}>{t.title}</p>
+                              <p className={`text-sm font-semibold truncate ${isDark ? "text-slate-100" : "text-slate-900"}`}>{t.title}</p>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>{t.category.name}</span>
+                            <div className="flex items-center gap-2 flex-wrap text-xs">
+                              <span className={`font-medium truncate ${isDark ? "text-slate-300" : "text-slate-700"}`}>{t.customer.name}</span>
                               <span className={priorityBadgeClass(t.priority)}>{formatPriorityLabel(t.priority)}</span>
                             </div>
                           </div>
-                          <span className={`text-xs shrink-0 ${isDark ? "text-slate-500" : "text-slate-400"}`}>{new Date(t.createdAt).toLocaleDateString()}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                          <span className={`text-xs font-medium shrink-0 tabular-nums ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                            {formatRelativeAge(t.createdAt)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/* 2. In Progress Queue Card */}
-                <div className={`admin-card p-5 space-y-4 ${isDark ? "admin-dark" : ""}`}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <h2 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>In Progress Queue</h2>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        isDark ? "bg-sky-950/40 text-sky-400 border-sky-500/20" : "bg-sky-50 text-sky-700 border-sky-200"
-                      }`}>
-                        Active Work
+                {/* 2. In Progress Queue */}
+                <div className={`admin-card ${isDark ? "admin-dark" : ""} overflow-hidden flex flex-col`}>
+                  <div className={`px-5 py-3.5 border-b flex items-center justify-between gap-2 ${isDark ? "border-white/[0.06]" : "border-slate-200/80"}`}>
+                    <h2 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>In progress</h2>
+                    <button
+                      type="button"
+                      onClick={() => openFilteredTickets("IN_PROGRESS")}
+                      className={`text-xs font-semibold hover:underline ${isDark ? "text-slate-300" : "text-slate-700"}`}
+                    >
+                      {inProgressTickets.length} active
+                    </button>
+                  </div>
+
+                  {inProgressTickets.length === 0 ? (
+                    <div className="px-5 py-5 flex items-center gap-2 text-xs">
+                      <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <span className={isDark ? "text-slate-300" : "text-slate-700"}>
+                        No tickets currently in progress.
                       </span>
                     </div>
-                    <span className={`text-xs font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                      {tickets.filter(t => t.status === "IN_PROGRESS" || (t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED")).length} in progress
-                    </span>
-                  </div>
-                  <div className={`divide-y overflow-y-auto max-h-64 ${isDark ? "divide-white/[0.04]" : "divide-slate-100"}`}>
-                    {tickets.filter(t => t.status === "IN_PROGRESS" || (t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED")).length === 0 ? (
-                      <EmptyState icon={<Clock className="w-8 h-8" />} title="No active tickets" description="No tickets are currently in progress." isDark={isDark} />
-                    ) : (
-                      tickets.filter(t => t.status === "IN_PROGRESS" || (t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED")).map(t => (
-                        <div
+                  ) : (
+                    <div className={`divide-y overflow-y-auto max-h-80 ${isDark ? "divide-white/[0.05]" : "divide-slate-100"}`}>
+                      {inProgressTickets.map(t => (
+                        <button
                           key={t.id}
+                          type="button"
                           onClick={() => { setActiveTab("tickets"); selectTicket(t); }}
-                          className={`flex items-center justify-between py-3 px-2 rounded-lg cursor-pointer transition-colors ${isDark ? "hover:bg-white/[0.03]" : "hover:bg-slate-50"}`}
+                          className={`w-full text-left flex items-center justify-between gap-3 px-5 py-3 transition-colors ${isDark ? "hover:bg-white/[0.03]" : "hover:bg-slate-50"}`}
                         >
-                          <div className="space-y-1 min-w-0 flex-1 mr-4">
-                            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                              <span className="font-mono text-xs font-black text-[#38b1f7] bg-[#38b1f7]/10 dark:bg-[#38b1f7]/15 px-1.5 py-0.5 rounded border border-[#38b1f7]/30 shrink-0">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
+                                isDark ? "text-[#5fc0f9] bg-[#38b1f7]/15 border-[#38b1f7]/30" : "text-[#085F90] bg-[#F0FAFF] border-[#B3E7FD]"
+                              }`}>
                                 #TK-{t.id.slice(0, 8).toUpperCase()}
                               </span>
-                              <p className={`text-sm font-medium truncate ${isDark ? "text-slate-200" : "text-slate-800"}`}>{t.title}</p>
-                              {t.status === "IN_PROGRESS" && (
-                                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border shrink-0 ${
-                                  isDark ? "bg-sky-950/50 text-sky-400 border-sky-500/30" : "bg-sky-50 text-sky-700 border-sky-200"
-                                }`}>
-                                  IN PROGRESS
-                                </span>
-                              )}
+                              <p className={`text-sm font-semibold truncate ${isDark ? "text-slate-100" : "text-slate-900"}`}>{t.title}</p>
                             </div>
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                              <span className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>{t.category.name}</span>
+                            <div className="flex items-center gap-2 flex-wrap text-xs">
+                              <span className={`font-medium truncate ${isDark ? "text-slate-300" : "text-slate-700"}`}>{t.customer.name}</span>
                               <span className={priorityBadgeClass(t.priority)}>{formatPriorityLabel(t.priority)}</span>
                               {t.agent && (
-                                <span className={`text-[10px] font-semibold flex items-center gap-1 ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>
-                                  <User className="w-3 h-3 text-emerald-500" />
-                                  <span>Assigned: <strong>{t.agent.name}</strong></span>
+                                <span className={`text-[11px] font-semibold flex items-center gap-1 ${isDark ? "text-emerald-300" : "text-emerald-800"}`}>
+                                  <User className="w-3 h-3 shrink-0" />
+                                  <span>{t.agent.name}</span>
                                 </span>
                               )}
                             </div>
                           </div>
-                          <span className={`text-xs shrink-0 ${isDark ? "text-slate-500" : "text-slate-400"}`}>{new Date(t.createdAt).toLocaleDateString()}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* System Info */}
-              <div className={`admin-card p-5 space-y-4 ${isDark ? "admin-dark" : ""}`}>
-                <h2 className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Session Info</h2>
-                <div className="space-y-3">
-                  {[
-                    { label: "Logged in as", value: user.name },
-                    { label: "Role", value: user.role },
-                    { label: "In-Progress tickets", value: tickets.filter(t => t.status === "IN_PROGRESS").length.toString() },
-                    { label: "Unassigned tickets", value: tickets.filter(t => !t.agent && t.status !== "RESOLVED" && t.status !== "CLOSED").length.toString() },
-                    { label: "Resolved today", value: tickets.filter(t => t.status === "RESOLVED").length.toString() },
-                    { label: "Published articles", value: kbArticles.filter(a => a.isPublished).length.toString() },
-                  ].map(item => (
-                    <div key={item.label} className={`flex justify-between items-center py-2 border-b text-sm last:border-0 ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
-                      <span className={isDark ? "text-slate-500" : "text-slate-400"}>{item.label}</span>
-                      <span className={`font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{item.value}</span>
+                          <span className={`text-xs font-medium shrink-0 tabular-nums ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                            {formatRelativeAge(t.createdAt)}
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ══════════════════════════════════════════════════════════
             TAB: TICKETS
@@ -1759,9 +1971,12 @@ export default function AdminDashboard() {
                     style={{ height: 36 }}
                   >
                     <option value="ALL">All Statuses</option>
+                    <option value="UNASSIGNED">Unassigned</option>
                     <option value="OPEN">Open</option>
                     <option value="IN_PROGRESS">In Progress</option>
+                    <option value="PENDING">Pending (Open / In Progress)</option>
                     <option value="RESOLVED">Resolved</option>
+                    <option value="RESOLVED_TODAY">Resolved Today</option>
                     <option value="CLOSED">Closed</option>
                   </select>
 
@@ -3000,29 +3215,49 @@ export default function AdminDashboard() {
             TAB: CLIENTS
         ══════════════════════════════════════════════════════════ */}
         {activeTab === "clients" && (user.role === "ADMIN" || user.role === "SUPPORT_L1" || user.role === "SUPPORT_L2" || user.role === "BILLING") && (
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 lg:h-[calc(100vh-6.25rem)] items-stretch">
 
             {/* ── Client List (left column) ── */}
-            <div className={`lg:col-span-2 admin-card ${isDark ? "admin-dark" : ""} overflow-hidden flex flex-col`}>
-              {/* ── Stats Row ── */}
+            <div className={`lg:col-span-2 admin-card ${isDark ? "admin-dark" : ""} overflow-hidden flex flex-col lg:h-full`}>
+              {/* ── Clickable Summary Counts ── */}
               {(() => {
                 const allClients = users.filter(u => u.role === "CUSTOMER");
-                const activeCount = allClients.filter(u => u.isActive).length;
-                const crmCount = allClients.filter(u => u.crmCustomerId).length;
-                const pendingCount = allClients.filter(u => !u.emailVerified && u.crmCustomerId).length;
+                const activeCount = allClients.filter(u => getCustomerAccountStatus(u) === "Active").length;
+                const invitedCount = allClients.filter(u => getCustomerAccountStatus(u) === "Invited").length;
+                const notInvitedCount = allClients.filter(u => getCustomerAccountStatus(u) === "Not invited").length;
                 return (
-                  <div className={`grid grid-cols-4 divide-x border-b text-center ${isDark ? "border-white/[0.05] divide-white/[0.05]" : "border-slate-100 divide-slate-100"}`}>
+                  <div className={`grid grid-cols-4 divide-x border-b text-center shrink-0 ${isDark ? "border-white/[0.06] divide-white/[0.06]" : "border-slate-200/80 divide-slate-200/80"}`}>
                     {[
-                      { label: "Total", value: allClients.length, color: isDark ? "text-white" : "text-slate-900" },
-                      { label: "Active", value: activeCount, color: "text-emerald-500" },
-                      { label: "Synced", value: crmCount, color: isDark ? "text-[#5fc0f9]" : "text-blue-600" },
-                      { label: "Pending", value: pendingCount, color: "text-amber-500" },
-                    ].map(stat => (
-                      <div key={stat.label} className={`py-3 px-2 ${isDark ? "hover:bg-white/[0.02]" : "hover:bg-slate-50/60"} transition-colors`}>
-                        <p className={`text-base font-bold tabular-nums ${stat.color}`}>{stat.value}</p>
-                        <p className={`text-[10px] font-medium mt-0.5 ${isDark ? "text-slate-600" : "text-slate-400"}`}>{stat.label}</p>
-                      </div>
-                    ))}
+                      { label: "Total", filterKey: "ALL", value: allClients.length, color: isDark ? "text-white" : "text-slate-900" },
+                      { label: "Active", filterKey: "ACTIVE", value: activeCount, color: isDark ? "text-emerald-400" : "text-emerald-700" },
+                      { label: "Invited", filterKey: "INVITED", value: invitedCount, color: isDark ? "text-amber-400" : "text-amber-700" },
+                      { label: "Not invited", filterKey: "NOT_INVITED", value: notInvitedCount, color: isDark ? "text-slate-300" : "text-slate-700" },
+                    ].map(stat => {
+                      const isActiveFilter = clientFilter === stat.filterKey;
+                      return (
+                        <button
+                          key={stat.label}
+                          type="button"
+                          onClick={() => setClientFilter(stat.filterKey as any)}
+                          aria-pressed={isActiveFilter}
+                          className={`py-2.5 px-2 transition-colors relative focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#38b1f7] ${
+                            isActiveFilter
+                              ? isDark ? "bg-[#38b1f7]/15" : "bg-[#F0FAFF]"
+                              : isDark ? "hover:bg-white/[0.03]" : "hover:bg-slate-50"
+                          }`}
+                        >
+                          <p className={`text-base font-bold tabular-nums ${stat.color}`}>{stat.value}</p>
+                          <p className={`text-[11px] font-semibold mt-0.5 ${
+                            isActiveFilter
+                              ? isDark ? "text-[#5fc0f9]" : "text-[#085F90]"
+                              : isDark ? "text-slate-400" : "text-slate-600"
+                          }`}>{stat.label}</p>
+                          {isActiveFilter && (
+                            <span className="absolute bottom-0 inset-x-3 h-0.5 rounded-full bg-[#38b1f7]" />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 );
               })()}
@@ -3095,17 +3330,18 @@ export default function AdminDashboard() {
                       style={{ height: 36, paddingLeft: "2.25rem" }}
                     />
                   </div>
-                  <div className="w-full sm:w-40">
+                  <div className="w-full sm:w-44">
                     <AppSelect
                       value={clientFilter}
                       onChange={val => setClientFilter(val as any)}
                       isDark={isDark}
                       options={[
                         { value: "ALL", label: "All Customers" },
+                        { value: "NOT_INVITED", label: "Not invited" },
+                        { value: "INVITED", label: "Invited" },
                         { value: "ACTIVE", label: "Active" },
-                        { value: "SUSPENDED", label: "Disabled" },
-                        { value: "PENDING", label: "Pending Invite" },
-                        { value: "CRM", label: "Synced Accounts" },
+                        { value: "DISABLED", label: "Disabled" },
+                        { value: "UNSYNCED", label: "Not synced" },
                       ]}
                     />
                   </div>
@@ -3127,15 +3363,19 @@ export default function AdminDashboard() {
                   }
                   return true;
                 }).filter(u => {
-                  if (clientFilter === "ACTIVE") return u.isActive;
-                  if (clientFilter === "SUSPENDED") return !u.isActive;
-                  if (clientFilter === "PENDING") return !u.emailVerified && !!u.crmCustomerId;
-                  if (clientFilter === "CRM") return !!u.crmCustomerId;
+                  const status = getCustomerAccountStatus(u);
+                  if (clientFilter === "NOT_INVITED") return status === "Not invited";
+                  if (clientFilter === "INVITED") return status === "Invited";
+                  if (clientFilter === "ACTIVE") return status === "Active";
+                  if (clientFilter === "DISABLED") return status === "Disabled";
+                  if (clientFilter === "UNSYNCED") return !u.crmCustomerId;
                   return true;
                 });
 
                 const totalClientPages = Math.ceil(searchedClients.length / clientPageSize) || 1;
                 const paginatedClients = searchedClients.slice((clientCurrentPage - 1) * clientPageSize, clientCurrentPage * clientPageSize);
+                const pageIds = paginatedClients.map(u => u.id);
+                const allPageSelected = pageIds.length > 0 && pageIds.every(id => selectedClientIds.includes(id));
 
                 if (searchedClients.length === 0) {
                   return (
@@ -3147,98 +3387,115 @@ export default function AdminDashboard() {
 
                 return (
                   <div className="flex flex-col flex-1 min-h-0">
-                    <div className={`divide-y overflow-y-auto flex-1 max-h-[580px] ${isDark ? "divide-white/[0.04]" : "divide-slate-100"}`}>
+                    {/* Select-all & Bulk Action Bar */}
+                    <div className={`px-4 py-2 border-b flex items-center justify-between gap-2 shrink-0 ${
+                      selectedClientIds.length > 0
+                        ? isDark ? "bg-[#38b1f7]/10 border-[#38b1f7]/25" : "bg-[#F0FAFF] border-[#B3E7FD]"
+                        : isDark ? "bg-white/[0.015] border-white/[0.05]" : "bg-slate-50/70 border-slate-100"
+                    }`}>
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={allPageSelected}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedClientIds(prev => Array.from(new Set([...prev, ...pageIds])));
+                            } else {
+                              setSelectedClientIds(prev => prev.filter(id => !pageIds.includes(id)));
+                            }
+                          }}
+                          aria-label="Select all customers on this page"
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#0D7FC0] focus:ring-[#38b1f7] cursor-pointer"
+                        />
+                        <span className={`text-[11px] font-semibold ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                          {selectedClientIds.length > 0 ? `${selectedClientIds.length} selected` : "Select all"}
+                        </span>
+                      </label>
+
+                      {selectedClientIds.length > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleBulkSendInvitations(allClients)}
+                            disabled={bulkInviting}
+                            className="admin-btn admin-btn-primary admin-btn-sm disabled:opacity-50"
+                            style={{ height: 26, fontSize: 11 }}
+                          >
+                            {bulkInviting ? (
+                              <RefreshCw className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Mail className="w-3 h-3" />
+                            )}
+                            {bulkInviting ? "Sending..." : "Send setup links"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedClientIds([])}
+                            disabled={bulkInviting}
+                            aria-label="Clear selection"
+                            className={`text-[11px] font-semibold px-2 py-1 rounded hover:underline ${isDark ? "text-slate-300" : "text-slate-600"}`}
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className={`divide-y overflow-y-auto flex-1 min-h-0 ${isDark ? "divide-white/[0.04]" : "divide-slate-100"}`}>
                       {paginatedClients.map(u => {
-                        const initials = u.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
-                        const credits = u.customerCredits;
-                        const utilPct = credits ? Math.min(100, Math.round((credits.usedHours / Math.max(credits.allocatedHours, 0.01)) * 100)) : 0;
                         const isSelected = selectedClientView?.id === u.id;
-                        const clientTickets = tickets.filter(t => t.customer.id === u.id);
-                        const openCount = clientTickets.filter(t => t.status === "OPEN" || t.status === "IN_PROGRESS").length;
-                        const isActivated = u.emailVerified;
-                        const hasCrm = !!u.crmCustomerId;
-                        const company = (u as any).crmCustomer?.companyName;
+                        const isChecked = selectedClientIds.includes(u.id);
+                        const status = getCustomerAccountStatus(u);
+                        const isUnsynced = !u.crmCustomerId;
+                        const rawCompany = (u as any).crmCustomer?.companyName;
+                        const distinctCompany = rawCompany && rawCompany.trim().toLowerCase() !== u.name.trim().toLowerCase() ? rawCompany : null;
 
                         return (
                           <div
                             key={u.id}
                             onClick={() => handleSelectClient(u)}
-                            className={`flex items-start gap-3 px-4 py-3.5 cursor-pointer transition-all duration-200 border-l-2 ${
+                            className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors border-l-[3px] ${
                               isSelected
-                                ? isDark ? "bg-[#38b1f7]/8 border-[#38b1f7]" : "bg-blue-50/60 border-[#38b1f7]"
-                                : `border-transparent ${isDark ? "hover:bg-white/[0.025]" : "hover:bg-slate-50/80"}`
+                                ? isDark ? "bg-[#38b1f7]/12 border-[#38b1f7]" : "bg-[#F0FAFF] border-[#38b1f7]"
+                                : `border-transparent ${isDark ? "hover:bg-white/[0.03]" : "hover:bg-slate-50"}`
                             }`}
                           >
-                            {/* Avatar */}
-                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 ${
-                              isSelected
-                                ? isDark ? "bg-[#38b1f7]/25 text-[#5fc0f9]" : "bg-blue-100 text-blue-700"
-                                : isDark ? "bg-slate-800 text-slate-300" : "bg-slate-100 text-slate-600"
-                            }`}>
-                              {initials}
-                            </div>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedClientIds(prev => [...prev, u.id]);
+                                } else {
+                                  setSelectedClientIds(prev => prev.filter(id => id !== u.id));
+                                }
+                              }}
+                              aria-label={`Select ${u.name}`}
+                              className="h-3.5 w-3.5 rounded border-slate-300 text-[#0D7FC0] focus:ring-[#38b1f7] shrink-0 cursor-pointer"
+                            />
 
-                            <div className="flex-1 min-w-0 space-y-1">
-                              {/* Name + Status */}
+                            <div className="flex-1 min-w-0">
+                              {/* Line 1: Name + Unified Status (+ Not synced only if unsynced) */}
                               <div className="flex items-center justify-between gap-2">
                                 <p className={`text-sm font-semibold truncate ${isDark ? "text-slate-100" : "text-slate-900"}`}>{u.name}</p>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {hasCrm && (
-                                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
-                                      isDark ? "bg-[#38b1f7]/8 border-[#38b1f7]/20 text-[#5fc0f9]" : "bg-blue-50 border-blue-200 text-blue-600"
-                                    }`}>CRM</span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {isUnsynced && (
+                                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                                      isDark ? "bg-slate-800 border-slate-700 text-slate-300" : "bg-slate-100 border-slate-300 text-slate-700"
+                                    }`}>Not synced</span>
                                   )}
-                                  <span className={`admin-badge ${u.isActive ? "admin-badge-active" : "admin-badge-suspended"}`}>
-                                    {u.isActive ? "Active" : "Off"}
+                                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getCustomerStatusBadgeClass(status, isDark)}`}>
+                                    {status}
                                   </span>
                                 </div>
                               </div>
 
-                              {/* Company or Email */}
-                              {company ? (
-                                <p className={`text-xs font-medium truncate ${isDark ? "text-slate-400" : "text-slate-600"}`}>{company}</p>
-                              ) : null}
-                              <p className={`text-xs truncate ${isDark ? "text-slate-500" : "text-slate-400"}`}>{u.email}</p>
-
-                              {/* Bottom row: invite pill + credit bar + open tickets */}
-                              <div className="flex items-center gap-2 pt-0.5">
-                                {/* Invite status */}
-                                <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
-                                  isActivated
-                                    ? isDark ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-emerald-50 text-emerald-600 border-emerald-200"
-                                    : hasCrm
-                                    ? isDark ? "bg-amber-500/10 text-amber-400 border-amber-500/20" : "bg-amber-50 text-amber-600 border-amber-200"
-                                    : isDark ? "bg-slate-800 text-slate-600 border-slate-700/50" : "bg-slate-100 text-slate-400 border-slate-200"
-                                }`}>
-                                  {isActivated ? "✓ Activated" : hasCrm ? "● Pending" : "○ No Invite"}
-                                </span>
-
-                                {/* Credit bar */}
-                                {credits && (
-                                  <div className="flex-1 flex items-center gap-1.5 min-w-0">
-                                    <div className={`flex-1 h-1 rounded-full overflow-hidden ${isDark ? "bg-white/[0.06]" : "bg-slate-200"}`}>
-                                      <div
-                                        className={`h-full rounded-full transition-all ${
-                                          utilPct >= 90 ? "bg-red-500" : utilPct >= 70 ? "bg-amber-500" : "bg-emerald-500"
-                                        }`}
-                                        style={{ width: `${utilPct}%` }}
-                                      />
-                                    </div>
-                                    <span className={`text-[9px] shrink-0 font-medium tabular-nums ${
-                                      utilPct >= 90 ? "text-red-500" : utilPct >= 70 ? "text-amber-500" : isDark ? "text-slate-500" : "text-slate-400"
-                                    }`}>{credits.remainingHours}h</span>
-                                  </div>
-                                )}
-
-                                {/* Open tickets badge */}
-                                {openCount > 0 && (
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                                    isDark ? "bg-amber-500/15 text-amber-400" : "bg-amber-50 text-amber-700"
-                                  }`}>
-                                    {openCount} open
-                                  </span>
-                                )}
-                              </div>
+                              {/* Line 2: Email (+ distinct company if any) */}
+                              <p className={`text-xs truncate mt-0.5 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                                {u.email}
+                                {distinctCompany ? ` · ${distinctCompany}` : ""}
+                              </p>
                             </div>
                           </div>
                         );
@@ -3260,11 +3517,11 @@ export default function AdminDashboard() {
             </div>
 
             {/* ── Client Detail Panel (right column) ── */}
-            <div className={`lg:col-span-3 admin-card sticky top-6 ${isDark ? "admin-dark" : ""} overflow-hidden flex flex-col`} style={{ maxHeight: "calc(100vh - 7rem)" }}>
+            <div className={`lg:col-span-3 admin-card ${isDark ? "admin-dark" : ""} overflow-hidden flex flex-col lg:h-full`}>
               {clientDetailLoading ? (
-                <div className="flex flex-col items-center justify-center py-20 px-6">
+                <div className="flex flex-col items-center justify-center py-20 px-6 flex-1">
                   <Loader size="md" theme={isDark ? "dark" : "light"}  />
-                  <p className={`text-xs mt-3 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Loading client details...</p>
+                  <p className={`text-xs mt-3 ${isDark ? "text-slate-400" : "text-slate-600"}`}>Loading client details...</p>
                 </div>
               ) : selectedClientView ? (() => {
                 const cv = selectedClientView as any;
@@ -3277,6 +3534,7 @@ export default function AdminDashboard() {
                 const billH = credits?.billableHours ?? 0;
                 const utilPct = allocH > 0 ? Math.min(100, Math.round((usedH / allocH) * 100)) : 0;
                 const initials = cv.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
+                const accountStatus = getCustomerAccountStatus(cv);
 
                 const activeSubsList = cv.crmCustomer?.subscriptions?.filter((s: any) => String(s.status || "").toUpperCase() === "ACTIVE") || [];
                 const activeSub = activeSubsList[0];
@@ -3298,74 +3556,83 @@ export default function AdminDashboard() {
                 const inviteIsPending = latestInvitation && !latestInvitation.usedAt && new Date(latestInvitation.expiresAt).getTime() > Date.now();
                 const inviteIsExpired = latestInvitation && !latestInvitation.usedAt && new Date(latestInvitation.expiresAt).getTime() <= Date.now();
                 // Setup buttons are disabled once activated; resend only works while pending
-                const canSendSetupLink = !isAccountActivated; // disabled when already activated
+                const canSendSetupLink = !isAccountActivated;
                 const canResend = !isAccountActivated && !!latestInvitation && !latestInvitation.usedAt;
+                const distinctCompany = cv.crmCustomer?.companyName && cv.crmCustomer.companyName.trim().toLowerCase() !== cv.name.trim().toLowerCase()
+                  ? cv.crmCustomer.companyName
+                  : null;
 
                 return (
-                  <div className="flex flex-col flex-1 overflow-y-auto">
-                    {/* ── Premium Header with gradient banner ── */}
-                    <div className={`relative overflow-hidden shrink-0 ${isDark ? "bg-gradient-to-br from-slate-900 via-[#0a1628] to-[#0d1f35]" : "bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800"}`}>
-                      {/* Decorative circles */}
-                      <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10 -translate-y-8 translate-x-8" style={{ background: "radial-gradient(circle, white, transparent)" }} />
-                      <div className="absolute bottom-0 left-12 w-20 h-20 rounded-full opacity-5 translate-y-6" style={{ background: "radial-gradient(circle, white, transparent)" }} />
-
-                      <div className="relative px-6 pt-6 pb-5">
-                        <div className="flex items-start gap-4">
-                          {/* Avatar */}
-                          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-bold shrink-0 bg-white/15 text-white border border-white/20 shadow-lg">
+                  <div className="flex flex-col flex-1 min-h-0">
+                    {/* ── Compact Header ── */}
+                    <div className={`shrink-0 border-b px-6 py-3.5 ${
+                      isDark
+                        ? "bg-slate-900 border-white/[0.08]"
+                        : "bg-[#3eb3f7] border-[#3eb3f7]"
+                    }`}>
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 bg-white/15 text-white border border-white/25">
                             {initials}
                           </div>
-
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <h3 className="text-lg font-bold text-white truncate">{cv.name}</h3>
-                                {cv.crmCustomer?.companyName && (
-                                  <p className="text-sm text-white/70 font-medium truncate mt-0.5">{cv.crmCustomer.companyName}</p>
-                                )}
-                                <p className="text-xs text-white/50 truncate mt-0.5">{cv.email}</p>
-                              </div>
-                              <button
-                                onClick={() => setSelectedClientView(null)}
-                                className="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors shrink-0 mt-0.5"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-
-                            {/* Status badges */}
-                            <div className="flex items-center gap-1.5 flex-wrap mt-2.5">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-base font-bold text-white truncate">{cv.name}</h3>
                               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                cv.isActive ? "bg-emerald-500/20 border-emerald-400/30 text-emerald-300" : "bg-red-500/20 border-red-400/30 text-red-300"
+                                isDark
+                                  ? accountStatus === "Active"
+                                    ? "bg-emerald-900/60 border-emerald-300/40 text-emerald-100"
+                                    : accountStatus === "Invited"
+                                    ? "bg-amber-900/60 border-amber-300/40 text-amber-100"
+                                    : accountStatus === "Disabled"
+                                    ? "bg-red-900/70 border-red-300/40 text-red-100"
+                                    : "bg-slate-900/50 border-white/30 text-white"
+                                  : accountStatus === "Active"
+                                  ? "bg-emerald-700/80 border-white/30 text-white"
+                                  : accountStatus === "Invited"
+                                  ? "bg-amber-700/80 border-white/30 text-white"
+                                  : accountStatus === "Disabled"
+                                  ? "bg-red-700/80 border-white/30 text-white"
+                                  : "bg-slate-800/70 border-white/30 text-white"
                               }`}>
-                                {cv.isActive ? "● Active" : "○ Suspended"}
+                                {accountStatus}
                               </span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                cv.crmCustomer ? "bg-blue-400/20 border-blue-400/30 text-blue-200" : "bg-slate-400/20 border-slate-400/30 text-slate-300"
-                              }`}>
-                                {cv.crmCustomer ? "CRM Synced" : "Local Only"}
-                              </span>
-                              {isAccountActivated && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-400/20 border-emerald-400/30 text-emerald-200">✓ Portal Activated</span>
+                              {!cv.crmCustomerId && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-slate-800/70 border-white/30 text-white">
+                                  Not synced
+                                </span>
                               )}
                             </div>
+                            <p className="text-xs font-medium text-white/95 truncate mt-0.5">
+                              {cv.email}{distinctCompany ? ` · ${distinctCompany}` : ""}
+                            </p>
                           </div>
                         </div>
 
-                        {/* Quick stats bar */}
-                        <div className="grid grid-cols-3 gap-2 mt-4">
-                          <div className="bg-white/10 rounded-xl px-3 py-2 text-center border border-white/10">
-                            <p className="text-base font-bold text-white tabular-nums">{clientTickets.length}</p>
-                            <p className="text-[10px] text-white/50 font-medium mt-0.5">All Tickets</p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="hidden sm:flex items-center gap-2">
+                            <div className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-center">
+                              <span className="text-xs font-bold text-white tabular-nums">{clientTickets.length}</span>
+                              <span className="text-[10px] font-medium text-white/95 ml-1">Tickets</span>
+                            </div>
+                            <div className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-center">
+                              <span className="text-xs font-bold text-white tabular-nums">{openTickets.length}</span>
+                              <span className="text-[10px] font-medium text-white/95 ml-1">Open</span>
+                            </div>
+                            <div className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-center">
+                              <span className={`text-xs font-bold tabular-nums ${remH <= 2 ? "text-amber-100" : "text-white"}`}>{remH}h</span>
+                              <span className="text-[10px] font-medium text-white/95 ml-1">Left</span>
+                            </div>
                           </div>
-                          <div className="bg-white/10 rounded-xl px-3 py-2 text-center border border-white/10">
-                            <p className="text-base font-bold text-white tabular-nums">{openTickets.length}</p>
-                            <p className="text-[10px] text-white/50 font-medium mt-0.5">Open Now</p>
-                          </div>
-                          <div className="bg-white/10 rounded-xl px-3 py-2 text-center border border-white/10">
-                            <p className={`text-base font-bold tabular-nums ${remH <= 2 ? "text-red-300" : "text-white"}`}>{remH}h</p>
-                            <p className="text-[10px] text-white/50 font-medium mt-0.5">Credits Left</p>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedClientView(null)}
+                            aria-label="Close customer details"
+                            title="Close customer details"
+                            className="p-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/15 transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -3438,18 +3705,20 @@ export default function AdminDashboard() {
                         </button>
                       </div>
 
-                      {/* Send Setup Link + Temp Pass — disabled once activated or while sending */}
+                      {/* Send with temporary password — clearly visible secondary button */}
                       <div title={isAccountActivated ? "Account is already activated" : ""}>
                         <button
                           onClick={() => canSendSetupLink && handleSendInvitation(cv.id, true)}
                           disabled={!canSendSetupLink || busyAction !== null}
-                          className={`admin-btn admin-btn-ghost admin-btn-sm transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${
-                            !canSendSetupLink ? "opacity-40 cursor-not-allowed pointer-events-none" : ""
-                          }`}
+                          className={`admin-btn admin-btn-sm border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isDark
+                              ? "border-white/15 bg-white/[0.06] text-slate-100 hover:bg-white/[0.12]"
+                              : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                          } ${!canSendSetupLink ? "opacity-40 cursor-not-allowed pointer-events-none" : ""}`}
                           style={{ height: 28 }}
                         >
                           {busyAction === `invite-temp-${cv.id}` && <RefreshCw className="w-3 h-3 animate-spin" />}
-                          {busyAction === `invite-temp-${cv.id}` ? "Sending..." : "Send Setup Link + Temp Password"}
+                          {busyAction === `invite-temp-${cv.id}` ? "Sending..." : "Send with temporary password"}
                         </button>
                       </div>
 
@@ -3458,7 +3727,11 @@ export default function AdminDashboard() {
                         <button
                           onClick={() => handleResendInvitation(cv.id)}
                           disabled={busyAction !== null}
-                          className="admin-btn admin-btn-ghost admin-btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                          className={`admin-btn admin-btn-sm border disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isDark
+                              ? "border-white/15 bg-white/[0.06] text-slate-100 hover:bg-white/[0.12]"
+                              : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                          }`}
                           style={{ height: 28 }}
                         >
                           {busyAction === `resend-invite-${cv.id}` && <RefreshCw className="w-3 h-3 animate-spin" />}
@@ -3471,7 +3744,11 @@ export default function AdminDashboard() {
                         <button
                           onClick={() => handleSendResetPasswordLink(cv.id)}
                           disabled={busyAction !== null}
-                          className="admin-btn admin-btn-ghost admin-btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                          className={`admin-btn admin-btn-sm border disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isDark
+                              ? "border-white/15 bg-white/[0.06] text-slate-100 hover:bg-white/[0.12]"
+                              : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                          }`}
                           style={{ height: 28 }}
                         >
                           {busyAction === `reset-link-${cv.id}` && <RefreshCw className="w-3 h-3 animate-spin" />}
@@ -3485,8 +3762,8 @@ export default function AdminDashboard() {
                         disabled={submittingUser || busyAction !== null}
                         className={`admin-btn admin-btn-sm disabled:opacity-50 disabled:cursor-not-allowed ${
                           cv.isActive
-                            ? "text-amber-600 border border-amber-200 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400"
-                            : "text-emerald-600 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400"
+                            ? "text-amber-800 border border-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300"
+                            : "text-emerald-800 border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300"
                         }`}
                         style={{ height: 28, gap: 4 }}
                       >
@@ -3499,100 +3776,83 @@ export default function AdminDashboard() {
                         )}
                         {submittingUser ? "Updating..." : cv.isActive ? "Disable Login" : "Enable Login"}
                       </button>
-
-                      {/* Adjust Credits Action */}
-                      <button
-                        onClick={() => {
-                          setCreditsEditingUser(cv);
-                          setCreditsAllocated(cv.customerCredits?.allocatedHours ?? 20);
-                          setCreditsDescription("");
-                          setActiveTab("credits");
-                          setSelectedClientView(null);
-                        }}
-                        className={`admin-btn admin-btn-sm ${
-                          isDark ? "text-[#5fc0f9] border-[#38b1f7]/25 bg-[#38b1f7]/8 hover:bg-[#38b1f7]/15" : "text-blue-600 border-blue-200 bg-blue-50 hover:bg-blue-100"
-                        }`}
-                        style={{ height: 28, gap: 4 }}
-                      >
-                        <Coins className="w-3 h-3" />
-                        Adjust Credits
-                      </button>
                     </div>
 
                     {/* Tab Navigation */}
-                    <div className={`flex border-b overflow-x-auto scrollbar-hide px-6 shrink-0 ${isDark ? "border-white/[0.05]" : "border-slate-100"}`}>
+                    <div className={`flex border-b overflow-x-auto scrollbar-hide px-6 shrink-0 ${isDark ? "border-white/[0.06]" : "border-slate-200/80"}`}>
                       {[
                         { id: "profile", label: "Profile" },
                         { id: "contact", label: "Contact Info" },
-                        { id: "domains", label: "Domains" },
-                        { id: "services", label: "Services" },
-                        { id: "subscriptions", label: "Subscriptions" },
-                        { id: "tickets", label: "Tickets" },
+                        { id: "domains", label: "Domains", count: cv.crmCustomer?.domains?.length || 0 },
+                        { id: "services", label: "Services", count: cv.crmCustomer?.services?.length || 0 },
+                        { id: "subscriptions", label: "Subscriptions", count: cv.crmCustomer?.subscriptions?.length || 0 },
+                        { id: "tickets", label: "Tickets", count: clientTickets.length },
                         { id: "sla", label: "SLA & Credits" },
                         { id: "audit", label: "Audit History" },
                       ].map((tab) => (
                         <button
                           key={tab.id}
                           onClick={() => setClientActiveTab(tab.id as any)}
-                          className={`py-3 px-4 border-b-2 text-xs font-semibold whitespace-nowrap transition-colors -mb-px ${
+                          className={`py-2.5 px-3.5 border-b-2 text-xs font-semibold whitespace-nowrap transition-colors -mb-px flex items-center gap-1.5 ${
                             clientActiveTab === tab.id
                               ? isDark
                                 ? "border-[#38b1f7] text-[#5fc0f9]"
-                                : "border-blue-600 text-blue-600"
+                                : "border-[#085F90] text-[#085F90]"
                               : isDark
-                              ? "border-transparent text-slate-500 hover:text-slate-300"
-                              : "border-transparent text-slate-400 hover:text-slate-600"
+                              ? "border-transparent text-slate-400 hover:text-slate-200"
+                              : "border-transparent text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          {tab.label}
+                          <span>{tab.label}</span>
+                          {typeof tab.count === "number" && tab.count > 0 && (
+                            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${
+                              clientActiveTab === tab.id
+                                ? isDark ? "bg-[#38b1f7]/20 text-[#5fc0f9]" : "bg-[#D9F3FE] text-[#085F90]"
+                                : isDark ? "bg-white/[0.08] text-slate-300" : "bg-slate-100 text-slate-700"
+                            }`}>
+                              {tab.count}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
 
-                    {/* Tab Content */}
-                    <div className="px-6 py-5 space-y-6">
+                    {/* Tab Content (single scroll container) */}
+                    <div className="px-6 py-5 space-y-6 flex-1 overflow-y-auto min-h-0">
 
-                      {/* 1. Profile Tab */}
+                      {/* 1. Profile Tab — Compact two-column list */}
                       {clientActiveTab === "profile" && (
                         <div className="space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {/* Display Name */}
-                            <div className={`p-4 rounded-xl border ${isDark ? "bg-white/[0.025] border-white/[0.07]" : "bg-white border-slate-200 shadow-sm"}`}>
-                              <p className={`text-[10px] uppercase font-bold tracking-widest mb-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Display Name</p>
-                              <p className={`text-sm font-semibold leading-snug ${isDark ? "text-white" : "text-slate-800"}`}>{cv.crmCustomer?.displayName || cv.name}</p>
-                            </div>
-                            {/* Company Name */}
-                            <div className={`p-4 rounded-xl border ${isDark ? "bg-white/[0.025] border-white/[0.07]" : "bg-white border-slate-200 shadow-sm"}`}>
-                              <p className={`text-[10px] uppercase font-bold tracking-widest mb-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Company Name</p>
-                              <p className={`text-sm font-semibold leading-snug ${isDark ? "text-white" : "text-slate-800"}`}>{cv.crmCustomer?.companyName || <span className={isDark ? "text-slate-600" : "text-slate-400"}>No Company Specified</span>}</p>
-                            </div>
-                            {/* CRM Customer ID */}
-                            <div className={`p-4 rounded-xl border ${isDark ? "bg-white/[0.025] border-white/[0.07]" : "bg-white border-slate-200 shadow-sm"}`}>
-                              <p className={`text-[10px] uppercase font-bold tracking-widest mb-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>CRM Customer ID</p>
-                              <p className={`text-sm font-mono font-medium leading-snug ${isDark ? "text-[#5fc0f9]" : "text-blue-700"}`}>{cv.crmCustomerId || <span className={isDark ? "text-slate-600" : "text-slate-400"}>Not Linked</span>}</p>
-                            </div>
-                            {/* Account Creation */}
-                            <div className={`p-4 rounded-xl border ${isDark ? "bg-white/[0.025] border-white/[0.07]" : "bg-white border-slate-200 shadow-sm"}`}>
-                              <p className={`text-[10px] uppercase font-bold tracking-widest mb-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Account Creation</p>
-                              <p className={`text-sm font-medium leading-snug ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-                                {new Date(cv.createdAt).toLocaleString()}
-                              </p>
-                            </div>
-                            {/* Last Synced At */}
-                            <div className={`p-4 rounded-xl border ${isDark ? "bg-white/[0.025] border-white/[0.07]" : "bg-white border-slate-200 shadow-sm"}`}>
-                              <p className={`text-[10px] uppercase font-bold tracking-widest mb-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Last Synced At</p>
-                              <p className={`text-sm font-medium leading-snug ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-                                {cv.crmCustomer?.lastSyncedAt ? new Date(cv.crmCustomer.lastSyncedAt).toLocaleString() : <span className={isDark ? "text-slate-600" : "text-slate-400"}>Never</span>}
-                              </p>
-                            </div>
-                            {/* Last Login At */}
-                            <div className={`p-4 rounded-xl border ${isDark ? "bg-white/[0.025] border-white/[0.07]" : "bg-white border-slate-200 shadow-sm"}`}>
-                              <p className={`text-[10px] uppercase font-bold tracking-widest mb-1.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Last Login At</p>
-                              <p className={`text-sm font-medium leading-snug ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-                                {cv.lastLoginAt ? new Date(cv.lastLoginAt).toLocaleString() : <span className={isDark ? "text-slate-600" : "text-slate-400"}>Never Logged In</span>}
-                              </p>
-                            </div>
-                          </div>
+                          <dl className={`grid grid-cols-1 sm:grid-cols-2 rounded-xl border divide-y sm:divide-y-0 ${
+                            isDark ? "border-white/[0.07] bg-white/[0.02] divide-white/[0.06]" : "border-slate-200 bg-slate-50/50 divide-slate-200/70"
+                          }`}>
+                            {[
+                              { label: "Display Name", value: cv.crmCustomer?.displayName || cv.name },
+                              { label: "Company Name", value: cv.crmCustomer?.companyName || "No company specified" },
+                              { label: "CRM Customer ID", value: cv.crmCustomerId || "Not linked", mono: !!cv.crmCustomerId },
+                              { label: "Account Creation", value: new Date(cv.createdAt).toLocaleString() },
+                              { label: "Last Synced At", value: cv.crmCustomer?.lastSyncedAt ? new Date(cv.crmCustomer.lastSyncedAt).toLocaleString() : "Never" },
+                              { label: "Last Login At", value: cv.lastLoginAt ? new Date(cv.lastLoginAt).toLocaleString() : "Never logged in" },
+                            ].map((item, idx) => (
+                              <div
+                                key={item.label}
+                                className={`px-4 py-3 ${
+                                  idx >= 2 ? (isDark ? "sm:border-t sm:border-white/[0.06]" : "sm:border-t sm:border-slate-200/70") : ""
+                                } ${
+                                  idx % 2 === 1 ? (isDark ? "sm:border-l sm:border-white/[0.06]" : "sm:border-l sm:border-slate-200/70") : ""
+                                }`}
+                              >
+                                <dt className={`text-[11px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-600"}`}>{item.label}</dt>
+                                <dd className={`text-sm font-medium mt-0.5 truncate ${
+                                  item.mono
+                                    ? isDark ? "font-mono text-[#5fc0f9]" : "font-mono text-[#085F90]"
+                                    : isDark ? "text-slate-100" : "text-slate-900"
+                                }`}>
+                                  {item.value}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
 
                           {latestInvitation && (() => {
                             const invStatus = isAccountActivated
@@ -3876,14 +4136,35 @@ export default function AdminDashboard() {
                           <div className={`rounded-2xl border p-5 space-y-4 ${
                             isDark ? "border-white/[0.06] bg-white/[0.02]" : "border-slate-200 bg-slate-50/50"
                           }`}>
-                            <div className="flex items-center justify-between">
-                              <h4 className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                                 <Coins className="w-3.5 h-3.5" />
                                 Support Credits ({supportPlan})
                               </h4>
-                              {!credits && (
-                                <span className={`text-[10px] ${isDark ? "text-slate-600" : "text-slate-450"}`}>No credit record</span>
-                              )}
+                              <div className="flex items-center gap-2">
+                                {!credits && (
+                                  <span className={`text-[10px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>No credit record</span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCreditsEditingUser(cv);
+                                    setCreditsAllocated(cv.customerCredits?.allocatedHours ?? 20);
+                                    setCreditsDescription("");
+                                    setActiveTab("credits");
+                                    setSelectedClientView(null);
+                                  }}
+                                  className={`admin-btn admin-btn-sm border ${
+                                    isDark
+                                      ? "text-[#5fc0f9] border-[#38b1f7]/30 bg-[#38b1f7]/10 hover:bg-[#38b1f7]/20"
+                                      : "text-[#085F90] border-[#B3E7FD] bg-[#F0FAFF] hover:bg-[#D9F3FE]"
+                                  }`}
+                                  style={{ height: 28, gap: 4 }}
+                                >
+                                  <Coins className="w-3 h-3" />
+                                  Adjust credits
+                                </button>
+                              </div>
                             </div>
 
                             {credits ? (
@@ -5475,8 +5756,11 @@ export default function AdminDashboard() {
           initialCustomerId={createTicketInitialCustomerId}
           onTicketCreated={async (createdTicket) => {
             await refreshAllData();
-            setActiveTab("tickets");
-            selectTicket(createdTicket);
+            toast.success(`Ticket #TK-${createdTicket.id.slice(0, 8).toUpperCase()} created.`);
+            if (activeTab !== "overview") {
+              setActiveTab("tickets");
+              selectTicket(createdTicket);
+            }
           }}
         />
       </div>
