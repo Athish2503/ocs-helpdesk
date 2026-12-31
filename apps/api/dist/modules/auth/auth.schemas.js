@@ -59,6 +59,27 @@ export const magicLoginSchema = z.object({
         .min(1, "Magic token is required"),
 });
 // ---------------------------------------------------------------------------
+// Email OTP Login
+// ---------------------------------------------------------------------------
+export const requestOtpSchema = z.object({
+    email: z
+        .string({ error: "Email is required" })
+        .trim()
+        .toLowerCase()
+        .email("Please provide a valid email address"),
+});
+export const verifyOtpSchema = z.object({
+    email: z
+        .string({ error: "Email is required" })
+        .trim()
+        .toLowerCase()
+        .email("Please provide a valid email address"),
+    otp: z
+        .string({ error: "Verification code is required" })
+        .trim()
+        .regex(/^\d{6}$/, "Verification code must be a 6-digit number"),
+});
+// ---------------------------------------------------------------------------
 // Forgot Password & Reset Password
 // ---------------------------------------------------------------------------
 export const forgotPasswordSchema = z.object({

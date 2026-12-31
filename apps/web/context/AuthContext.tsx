@@ -26,6 +26,8 @@ interface AuthContextType {
   refreshUser: () => Promise<void>;
   sendMagicLink: (email: string, name?: string) => Promise<{ success: boolean; error?: string }>;
   loginWithMagicLink: (token: string) => Promise<{ success: boolean; error?: string; user?: User }>;
+  requestEmailOtp: (email: string) => Promise<{ success: boolean; error?: string; message?: string }>;
+  loginWithEmailOtp: (email: string, otp: string) => Promise<{ success: boolean; error?: string; user?: User }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -277,8 +279,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const requestEmailOtp = async (email: string) => {
+    try {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+      const response = await fetch(`${API_URL}/auth/otp/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const resData = await response.json();
+
+      if (!response.ok) {
+        let errorMessage = resData.error?.message || "Failed to send verification code.";
+        if (resData.error?.details && Array.isArray(resData.error.details)) {
+          errorMessage = resData.error.details.map((d: any) => d.message).join(". ");
+        }
+        return {
+          success: false,
+          error: errorMessage,
+        };
+      }
+
+      if (resData.data?.otp) {
+        console.log("Dev Email OTP from API Response:", resData.data.otp);
+      }
+
+      return {
+        success: true,
+        message: resData.data?.message || "Verification code sent to your email.",
+      };
+    } catch (err) {
+      console.error("Request Email OTP error:", err);
+      return { success: false, error: "Unable to connect to the server." };
+    }
+  };
+
+  const loginWithEmailOtp = async (email: string, otp: string) => {
+    try {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+      const response = await fetch(`${API_URL}/auth/otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp }),
+      });
+
+      const resData = await response.json();
+
+      if (!response.ok) {
+        let errorMessage = resData.error?.message || "Invalid or expired verification code.";
+        if (resData.error?.details && Array.isArray(resData.error.details)) {
+          errorMessage = resData.error.details.map((d: any) => d.message).join(". ");
+        }
+        return {
+          success: false,
+          error: errorMessage,
+        };
+      }
+
+      const { tokens, user: loggedUser } = resData.data;
+      const { accessToken, refreshToken } = tokens;
+
+      setCookie("accessToken", accessToken, 15 / (24 * 60)); // 15 mins
+      setCookie("refreshToken", refreshToken, 7); // 7 days
+
+      setUser(loggedUser);
+      return { success: true, user: loggedUser };
+    } catch (err) {
+      console.error("Email OTP login error:", err);
+      return { success: false, error: "Unable to connect to the server." };
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser, sendMagicLink, loginWithMagicLink }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser, sendMagicLink, loginWithMagicLink, requestEmailOtp, loginWithEmailOtp }}>
       {children}
     </AuthContext.Provider>
   );

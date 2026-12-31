@@ -13,23 +13,119 @@ import {
   EyeOff, 
   AlertCircle, 
   Loader2,
-  ArrowRight
+  ArrowRight,
+  KeyRound,
+  CheckCircle2
 } from "lucide-react";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, requestEmailOtp, loginWithEmailOtp } = useAuth();
   const router = useRouter();
 
+  const [authMode, setAuthMode] = useState<"password" | "otp">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const redirectByRole = (explicitRole?: string) => {
+    let role = explicitRole;
+    if (!role) {
+      const getCookie = (name: string): string | null => {
+        if (typeof document === "undefined") return null;
+        const nameEQ = name + "=";
+        const ca = document.cookie.split(";");
+        for (let i = 0; i < ca.length; i++) {
+          let c = ca[i];
+          while (c.charAt(0) === " ") c = c.substring(1, c.length);
+          if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+        }
+        return null;
+      };
+
+      const decodeJwt = (token: string) => {
+        try {
+          const payloadBase64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+          return JSON.parse(atob(payloadBase64));
+        } catch {
+          return null;
+        }
+      };
+
+      const token = getCookie("accessToken");
+      const decoded = token ? decodeJwt(token) : null;
+      role = decoded?.role || "CUSTOMER";
+    }
+
+    if (role === "ADMIN" || role === "SUPPORT_L1" || role === "SUPPORT_L2" || role === "BILLING" || role === "AGENT") {
+      router.push("/admin/dashboard");
+    } else {
+      router.push("/customer/dashboard");
+    }
+  };
+
+  const handleModeSwitch = (mode: "password" | "otp") => {
+    setAuthMode(mode);
+    setError(null);
+    setInfoMessage(null);
+  };
+
+  const handleRequestOtp = async () => {
+    setError(null);
+    setInfoMessage(null);
+
+    if (!email.trim()) {
+      setError("Please enter your email address");
+      return;
+    }
+
+    setIsSubmitting(true);
+    const result = await requestEmailOtp(email.trim());
+    setIsSubmitting(false);
+
+    if (result.success) {
+      setOtpSent(true);
+      setInfoMessage(result.message || `A 6-digit verification code has been sent to ${email.trim()}.`);
+    } else {
+      setError(result.error || "Failed to send verification code.");
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setInfoMessage(null);
+
+    if (authMode === "otp") {
+      if (!otpSent) {
+        await handleRequestOtp();
+        return;
+      }
+
+      if (!email.trim()) {
+        setError("Please enter your email address");
+        return;
+      }
+      if (!/^\d{6}$/.test(otp.trim())) {
+        setError("Please enter the 6-digit verification code sent to your email");
+        return;
+      }
+
+      setIsSubmitting(true);
+      const result = await loginWithEmailOtp(email.trim(), otp.trim());
+      if (result.success) {
+        redirectByRole(result.user?.role);
+      } else {
+        setError(result.error || "Invalid or expired verification code.");
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
     if (!email.trim()) {
       setError("Please enter your email address or phone number");
@@ -44,36 +140,7 @@ export default function LoginPage() {
     const result = await login(email, password);
 
     if (result.success) {
-      const getCookie = (name: string): string | null => {
-        if (typeof document === "undefined") return null;
-        const nameEQ = name + "=";
-        const ca = document.cookie.split(";");
-        for (let i = 0; i < ca.length; i++) {
-          let c = ca[i];
-          while (c.charAt(0) === " ") c = c.substring(1, c.length);
-          if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
-        }
-        return null;
-      };
-      
-      const decodeJwt = (token: string) => {
-        try {
-          const payloadBase64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-          return JSON.parse(atob(payloadBase64));
-        } catch {
-          return null;
-        }
-      };
-
-      const token = getCookie("accessToken");
-      const decoded = token ? decodeJwt(token) : null;
-      const role = decoded?.role || "CUSTOMER";
-
-      if (role === "ADMIN" || role === "SUPPORT_L1" || role === "SUPPORT_L2" || role === "BILLING" || role === "AGENT") {
-        router.push("/admin/dashboard");
-      } else {
-        router.push("/customer/dashboard");
-      }
+      redirectByRole();
     } else {
       setError(result.error || "Invalid email or password.");
       setIsSubmitting(false);
@@ -167,6 +234,34 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {/* Auth Mode Switcher */}
+          <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => handleModeSwitch("password")}
+              className={`py-2 px-3 text-xs font-bold rounded-lg transition-all duration-200 ${
+                authMode === "password"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Password
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => handleModeSwitch("otp")}
+              className={`py-2 px-3 text-xs font-bold rounded-lg transition-all duration-200 ${
+                authMode === "otp"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              Email OTP
+            </button>
+          </div>
+
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -176,73 +271,133 @@ export default function LoginPage() {
               </div>
             )}
 
+            {infoMessage && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-start space-x-2.5 shadow-sm">
+                <CheckCircle2 className="w-4.5 h-4.5 text-emerald-500 flex-shrink-0 mt-0.5" />
+                <span>{infoMessage}</span>
+              </div>
+            )}
+
             {/* Email or Phone Number */}
             <div className="space-y-2">
               <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-slate-500 font-display">
-                Email or Phone Number
+                {authMode === "otp" ? "Email Address" : "Email or Phone Number"}
               </label>
               <div className="relative flex items-center">
                 <input
                   id="email"
-                  type="text"
+                  type={authMode === "otp" ? "email" : "text"}
                   required
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || (authMode === "otp" && otpSent)}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email or phone number"
+                  placeholder={authMode === "otp" ? "you@company.com" : "Email or phone number"}
                   className="w-full h-12 pl-11 pr-4 bg-slate-50 hover:bg-slate-100/60 focus:bg-white text-slate-900 text-sm font-medium border border-slate-200 focus:border-[#38b1f7] focus:ring-1 focus:ring-[#38b1f7] rounded-xl outline-none transition-all duration-200 disabled:opacity-50"
                 />
                 <Mail className="absolute left-4 text-slate-400 w-4.5 h-4.5 pointer-events-none" />
               </div>
             </div>
 
-            {/* Password */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-slate-500 font-display">
-                  Password
-                </label>
-                <Link 
-                  href="/forgot-password" 
-                  className="text-xs font-semibold text-[#005d89] hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative flex items-center">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  disabled={isSubmitting}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-12 pl-11 pr-12 bg-slate-50 hover:bg-slate-100/60 focus:bg-white text-slate-900 text-sm font-medium border border-slate-200 focus:border-[#38b1f7] focus:ring-1 focus:ring-[#38b1f7] rounded-xl outline-none transition-all duration-200 disabled:opacity-50"
-                />
-                <Lock className="absolute left-4 text-slate-400 w-4.5 h-4.5 pointer-events-none" />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none p-1 rounded-md"
-                >
-                  {showPassword ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}
-                </button>
-              </div>
-            </div>
+            {authMode === "password" ? (
+              <>
+                {/* Password */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-slate-500 font-display">
+                      Password
+                    </label>
+                    <Link 
+                      href="/forgot-password" 
+                      className="text-xs font-semibold text-[#005d89] hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <div className="relative flex items-center">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      disabled={isSubmitting}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full h-12 pl-11 pr-12 bg-slate-50 hover:bg-slate-100/60 focus:bg-white text-slate-900 text-sm font-medium border border-slate-200 focus:border-[#38b1f7] focus:ring-1 focus:ring-[#38b1f7] rounded-xl outline-none transition-all duration-200 disabled:opacity-50"
+                    />
+                    <Lock className="absolute left-4 text-slate-400 w-4.5 h-4.5 pointer-events-none" />
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-4 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none p-1 rounded-md"
+                    >
+                      {showPassword ? <EyeOff className="w-4.5 h-4.5" /> : <Eye className="w-4.5 h-4.5" />}
+                    </button>
+                  </div>
+                </div>
 
-            {/* Remember Device */}
-            <div className="flex items-center">
-              <input
-                id="remember-device"
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-[#005d89] focus:ring-[#005d89] cursor-pointer"
-              />
-              <label htmlFor="remember-device" className="ml-2 block text-xs text-slate-600 font-semibold select-none cursor-pointer">
-                Remember this device for 30 days
-              </label>
-            </div>
+                {/* Remember Device */}
+                <div className="flex items-center">
+                  <input
+                    id="remember-device"
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 text-[#005d89] focus:ring-[#005d89] cursor-pointer"
+                  />
+                  <label htmlFor="remember-device" className="ml-2 block text-xs text-slate-600 font-semibold select-none cursor-pointer">
+                    Remember this device for 30 days
+                  </label>
+                </div>
+              </>
+            ) : (
+              otpSent && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="otp" className="block text-xs font-bold uppercase tracking-wider text-slate-500 font-display">
+                      6-Digit Verification Code
+                    </label>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtp("");
+                        setError(null);
+                        setInfoMessage(null);
+                      }}
+                      className="text-xs font-semibold text-[#005d89] hover:underline disabled:opacity-50"
+                    >
+                      Change email
+                    </button>
+                  </div>
+                  <div className="relative flex items-center">
+                    <input
+                      id="otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      required
+                      disabled={isSubmitting}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="123456"
+                      className="w-full h-12 pl-11 pr-4 bg-slate-50 hover:bg-slate-100/60 focus:bg-white text-slate-900 text-base font-mono font-bold tracking-[0.35em] border border-slate-200 focus:border-[#38b1f7] focus:ring-1 focus:ring-[#38b1f7] rounded-xl outline-none transition-all duration-200 disabled:opacity-50"
+                    />
+                    <KeyRound className="absolute left-4 text-slate-400 w-4.5 h-4.5 pointer-events-none" />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleRequestOtp}
+                      className="text-xs font-semibold text-[#005d89] hover:underline disabled:opacity-50"
+                    >
+                      Resend code
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
 
             {/* Submit CTA */}
             <button
@@ -254,7 +409,13 @@ export default function LoginPage() {
                 <Loader2 className="w-5 h-5 animate-spin mx-auto" />
               ) : (
                 <>
-                  <span>Sign in to Dashboard</span>
+                  <span>
+                    {authMode === "password"
+                      ? "Sign in to Dashboard"
+                      : otpSent
+                        ? "Verify & Sign In"
+                        : "Send Login Code"}
+                  </span>
                   <ArrowRight className="w-4.5 h-4.5" />
                 </>
               )}

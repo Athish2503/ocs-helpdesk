@@ -99,6 +99,48 @@ If you did not request this email, you can safely ignore it.
         text,
     });
 }
+export async function sendLoginOtpEmail(email, otp, name) {
+    const greeting = name ? `Hello ${name},` : "Hello,";
+    const text = `
+${greeting}
+
+Use the following one-time verification code to sign in to OCS Helpdesk:
+
+${otp}
+
+This code will expire in 10 minutes and can only be used once.
+
+If you did not request this code, you can safely ignore this email.
+  `.trim();
+    const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1e293b;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <span style="font-size: 24px; font-weight: bold; color: #0f172a;">OCS Helpdesk</span>
+      </div>
+      <h2 style="font-size: 20px; font-weight: bold; margin-bottom: 16px; color: #0f172a;">${greeting}</h2>
+      <p style="font-size: 15px; line-height: 24px; margin-bottom: 24px; color: #475569;">
+        Enter the one-time verification code below to sign in to your OCS Helpdesk account:
+      </p>
+      <div style="text-align: center; margin-bottom: 24px;">
+        <div style="display: inline-block; background-color: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-family: monospace; font-weight: 700; font-size: 28px; letter-spacing: 8px; padding: 14px 28px; border-radius: 10px;">
+          ${otp}
+        </div>
+      </div>
+      <p style="font-size: 13px; line-height: 20px; color: #64748b; margin-bottom: 24px;">
+        This code is valid for 10 minutes and can only be used once.
+      </p>
+      <div style="border-top: 1px solid #e2e8f0; padding-top: 16px; font-size: 12px; color: #94a3b8;">
+        If you didn't request this code, please ignore this email or contact support if you have concerns.
+      </div>
+    </div>
+  `;
+    await sendEmail({
+        to: email,
+        subject: "Your OCS Helpdesk Sign-In Code",
+        html,
+        text,
+    });
+}
 export async function sendInvitationEmail(email, invitationLink, tempPassword, name) {
     const greeting = name ? `Hello ${name},` : "Hello,";
     const tempPassMessage = tempPassword

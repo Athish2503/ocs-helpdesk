@@ -115,6 +115,55 @@ describe("Tickets Service - Business Logic & Edge Cases", () => {
                 }),
             }));
         });
+        it("should allow admin to create a ticket on behalf of a customer with actor history and explicit assignment", async () => {
+            prisma.category.findUnique.mockResolvedValue({ id: "cat1", name: "Technical Support", isActive: true });
+            prisma.routingRule.findUnique.mockResolvedValue(null);
+            prisma.user.findUnique.mockResolvedValue({ crmCustomerId: "crm1", email: "cust@example.com" });
+            prisma.slaPolicy.findFirst.mockResolvedValue(null);
+            prisma.ticket.create.mockResolvedValue({
+                id: "t_admin_1",
+                title: "Admin created ticket",
+                description: "Created on behalf of customer",
+                priority: "HIGH",
+                status: "OPEN",
+                customerId: "cust1",
+                agentId: "agent1",
+                teamId: "team1",
+                category: { name: "Technical Support" },
+                customer: { name: "Cust", email: "cust@example.com" },
+            });
+            prisma.ticketStatusHistory.create.mockResolvedValue({});
+            const ticket = await createTicket({
+                title: "Admin created ticket",
+                description: "Created on behalf of customer",
+                priority: "HIGH",
+                categoryId: "cat1",
+                agentId: "agent1",
+                teamId: "team1",
+            }, "cust1", "ADMIN", "admin@example.com", "admin1");
+            expect(ticket.id).toBe("t_admin_1");
+            expect(prisma.ticket.create).toHaveBeenCalledWith(expect.objectContaining({
+                data: expect.objectContaining({
+                    customerId: "cust1",
+                    agentId: "agent1",
+                    teamId: "team1",
+                    createdBySecondaryEmail: null,
+                }),
+            }));
+            expect(prisma.ticketStatusHistory.create).toHaveBeenCalledWith({
+                data: {
+                    ticketId: "t_admin_1",
+                    toStatus: "OPEN",
+                    changedById: "admin1",
+                },
+            });
+        });
+        it("should throw 404 if target customer does not exist", async () => {
+            prisma.category.findUnique.mockResolvedValue({ id: "cat1", name: "Technical Support", isActive: true });
+            prisma.routingRule.findUnique.mockResolvedValue(null);
+            prisma.user.findUnique.mockResolvedValue(null);
+            await expect(createTicket({ title: "Missing customer", description: "Details here", priority: "MEDIUM", categoryId: "cat1" }, "missing_cust", "ADMIN", "admin@example.com", "admin1")).rejects.toMatchObject({ statusCode: 404 });
+        });
     });
     describe("getTicketById() & ABAC Security", () => {
         it("should throw 404 if ticket does not exist", async () => {

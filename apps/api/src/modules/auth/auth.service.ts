@@ -9,8 +9,8 @@ import {
 } from "../../utils/jwt.js";
 import type { Role } from "../../types/role.js";
 import type { AuthResponse, UserPublic } from "./auth.types.js";
-import type { RegisterInput, LoginInput, RequestMagicLinkInput, ForgotPasswordInput, ResetPasswordInput } from "./auth.schemas.js";
-import { sendMagicLinkEmail, sendPasswordResetEmail, sendInvitationEmail } from "../../services/email.service.js";
+import type { RegisterInput, LoginInput, RequestMagicLinkInput, RequestOtpInput, VerifyOtpInput, ForgotPasswordInput, ResetPasswordInput } from "./auth.schemas.js";
+import { sendMagicLinkEmail, sendPasswordResetEmail, sendInvitationEmail, sendLoginOtpEmail } from "../../services/email.service.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -376,6 +376,158 @@ export async function magicLogin(token: string): Promise<AuthResponse> {
   const { accessToken, refreshToken } = buildTokens(user, loggedInWithSecondaryEmail ? secondaryEmailValue : undefined);
 
   // 5. Persist refresh token
+  await prisma.refreshToken.create({
+    data: {
+      token: refreshToken,
+      userId: user.id,
+      expiresAt: refreshTokenExpiresAt(),
+    },
+  });
+
+  return {
+    user: await toPublicUser(user),
+    tokens: { accessToken, refreshToken },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Email OTP Login Actions
+// ---------------------------------------------------------------------------
+
+const EMAIL_OTP_MARKER = "EMAIL_OTP";
+
+function hashOtpToken(email: string, otp: string): string {
+  return `otp:${crypto.createHash("sha256").update(`${email.toLowerCase()}:${otp}`).digest("hex")}`;
+}
+
+async function findUserByPrimaryOrSecondaryEmail(email: string) {
+  const normalizedEmail = email.toLowerCase();
+  let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  let loggedInWithSecondaryEmail = false;
+  let secondaryEmailValue = "";
+
+  if (!user) {
+    const crmCustomer = await prisma.crmCustomer.findFirst({
+      where: { secondaryEmail: { equals: normalizedEmail, mode: "insensitive" } },
+      include: { user: true },
+    });
+    if (crmCustomer?.user) {
+      user = crmCustomer.user;
+      loggedInWithSecondaryEmail = true;
+      secondaryEmailValue = normalizedEmail;
+    }
+  }
+
+  return { user, loggedInWithSecondaryEmail, secondaryEmailValue };
+}
+
+export async function requestEmailOtp(
+  input: RequestOtpInput
+): Promise<{ message: string; otp?: string }> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const { user } = await findUserByPrimaryOrSecondaryEmail(normalizedEmail);
+
+  if (!user) {
+    const err = new Error("No account found with this email address.") as Error & { statusCode: number };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!user.isActive) {
+    const err = new Error("Your account has been deactivated. Please contact support.") as Error & { statusCode: number };
+    err.statusCode = 403;
+    throw err;
+  }
+
+  if (!user.passwordHash && !user.emailVerified) {
+    const err = new Error("Your account is not activated yet. Please use your invitation link to set up your password first.") as Error & { statusCode: number };
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  const hashedToken = hashOtpToken(normalizedEmail, otp);
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+  // Replace any previously issued OTP for this email
+  await prisma.magicToken.deleteMany({
+    where: { email: normalizedEmail, name: EMAIL_OTP_MARKER },
+  });
+
+  await prisma.magicToken.create({
+    data: {
+      token: hashedToken,
+      email: normalizedEmail,
+      name: EMAIL_OTP_MARKER,
+      expiresAt,
+    },
+  });
+
+  await sendLoginOtpEmail(normalizedEmail, otp, user.name);
+
+  if (process.env["NODE_ENV"] === "development") {
+    return {
+      message: "Verification code sent to your email.",
+      otp,
+    };
+  }
+
+  return {
+    message: "Verification code sent to your email. Please check your inbox.",
+  };
+}
+
+export async function verifyEmailOtp(input: VerifyOtpInput): Promise<AuthResponse> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const hashedToken = hashOtpToken(normalizedEmail, input.otp.trim());
+
+  const otpRecord = await prisma.magicToken.findUnique({ where: { token: hashedToken } });
+  if (!otpRecord || otpRecord.name !== EMAIL_OTP_MARKER || otpRecord.email !== normalizedEmail) {
+    const err = new Error("Invalid or expired verification code.") as Error & { statusCode: number };
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (otpRecord.expiresAt < new Date()) {
+    try {
+      await prisma.magicToken.delete({ where: { id: otpRecord.id } });
+    } catch {}
+    const err = new Error("This verification code has expired. Please request a new one.") as Error & { statusCode: number };
+    err.statusCode = 401;
+    throw err;
+  }
+
+  // Single-use consumption
+  await prisma.magicToken.delete({ where: { id: otpRecord.id } });
+
+  const { user: foundUser, loggedInWithSecondaryEmail, secondaryEmailValue } =
+    await findUserByPrimaryOrSecondaryEmail(normalizedEmail);
+
+  if (!foundUser) {
+    const err = new Error("Invalid or expired verification code.") as Error & { statusCode: number };
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (!foundUser.isActive) {
+    const err = new Error("Your account has been deactivated. Please contact support.") as Error & { statusCode: number };
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const user = await prisma.user.update({
+    where: { id: foundUser.id },
+    data: {
+      lastLoginAt: new Date(),
+      ...(foundUser.emailVerified ? {} : { emailVerified: true }),
+    },
+  });
+
+  const { accessToken, refreshToken } = buildTokens(
+    user,
+    loggedInWithSecondaryEmail ? secondaryEmailValue : undefined
+  );
+
   await prisma.refreshToken.create({
     data: {
       token: refreshToken,

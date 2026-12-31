@@ -1,4 +1,4 @@
-import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas.js";
+import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, requestOtpSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas.js";
 import * as AuthService from "./auth.service.js";
 // ---------------------------------------------------------------------------
 // Helper — uniform success response
@@ -91,6 +91,32 @@ export async function magicLoginHandler(req, res, next) {
     try {
         const { token } = magicLoginSchema.parse(req.body);
         const result = await AuthService.magicLogin(token);
+        ok(res, result);
+    }
+    catch (err) {
+        next(err);
+    }
+}
+// ---------------------------------------------------------------------------
+// POST /api/auth/otp/request
+// ---------------------------------------------------------------------------
+export async function requestEmailOtpHandler(req, res, next) {
+    try {
+        const input = requestOtpSchema.parse(req.body);
+        const result = await AuthService.requestEmailOtp(input);
+        ok(res, result);
+    }
+    catch (err) {
+        next(err);
+    }
+}
+// ---------------------------------------------------------------------------
+// POST /api/auth/otp/verify
+// ---------------------------------------------------------------------------
+export async function verifyEmailOtpHandler(req, res, next) {
+    try {
+        const input = verifyOtpSchema.parse(req.body);
+        const result = await AuthService.verifyEmailOtp(input);
         ok(res, result);
     }
     catch (err) {

@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas.js";
+import { registerSchema, loginSchema, refreshSchema, requestMagicLinkSchema, magicLoginSchema, requestOtpSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schemas.js";
 import * as AuthService from "./auth.service.js";
 
 // ---------------------------------------------------------------------------
@@ -102,6 +102,34 @@ export async function magicLoginHandler(req: Request, res: Response, next: NextF
   try {
     const { token } = magicLoginSchema.parse(req.body);
     const result = await AuthService.magicLogin(token);
+    ok(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/auth/otp/request
+// ---------------------------------------------------------------------------
+
+export async function requestEmailOtpHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const input = requestOtpSchema.parse(req.body);
+    const result = await AuthService.requestEmailOtp(input);
+    ok(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/auth/otp/verify
+// ---------------------------------------------------------------------------
+
+export async function verifyEmailOtpHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const input = verifyOtpSchema.parse(req.body);
+    const result = await AuthService.verifyEmailOtp(input);
     ok(res, result);
   } catch (err) {
     next(err);

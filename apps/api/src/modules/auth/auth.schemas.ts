@@ -85,6 +85,34 @@ export const magicLoginSchema = z.object({
 export type MagicLoginInput = z.infer<typeof magicLoginSchema>;
 
 // ---------------------------------------------------------------------------
+// Email OTP Login
+// ---------------------------------------------------------------------------
+
+export const requestOtpSchema = z.object({
+  email: z
+    .string({ error: "Email is required" })
+    .trim()
+    .toLowerCase()
+    .email("Please provide a valid email address"),
+});
+
+export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
+
+export const verifyOtpSchema = z.object({
+  email: z
+    .string({ error: "Email is required" })
+    .trim()
+    .toLowerCase()
+    .email("Please provide a valid email address"),
+  otp: z
+    .string({ error: "Verification code is required" })
+    .trim()
+    .regex(/^\d{6}$/, "Verification code must be a 6-digit number"),
+});
+
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+
+// ---------------------------------------------------------------------------
 // Forgot Password & Reset Password
 // ---------------------------------------------------------------------------
 

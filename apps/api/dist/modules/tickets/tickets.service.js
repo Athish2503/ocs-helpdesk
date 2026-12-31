@@ -5,7 +5,7 @@ import { computeSlaDeadlines } from "../sla/sla.service.js";
 /**
  * Create a new ticket for a customer.
  */
-export async function createTicket(input, customerId, userRole, creatorEmail) {
+export async function createTicket(input, customerId, userRole, creatorEmail, actorId) {
     let categoryId = input.categoryId;
     if (!categoryId) {
         let generalCategory = await prisma.category.findFirst({
@@ -73,14 +73,29 @@ export async function createTicket(input, customerId, userRole, creatorEmail) {
         agentId = rule.assigneeId;
         teamId = rule.teamId;
     }
+    // Allow staff/admins to explicitly specify assignee or team when creating on behalf of a customer
+    if (userRole !== "CUSTOMER") {
+        if (input.teamId !== undefined && input.teamId !== null) {
+            teamId = input.teamId;
+        }
+        if (input.agentId !== undefined && input.agentId !== null) {
+            agentId = input.agentId;
+        }
+    }
     // Fetch customer's CRM Customer ID
     const customerUser = await prisma.user.findUnique({
         where: { id: customerId },
         select: { crmCustomerId: true, email: true }
     });
+    if (!customerUser) {
+        const error = new Error("Selected customer not found");
+        error.statusCode = 404;
+        throw error;
+    }
+    const isCreatedOnBehalf = Boolean(actorId && actorId !== customerId);
     let createdBySecondaryEmail = null;
     let finalDescription = input.description;
-    if (creatorEmail && customerUser && creatorEmail.toLowerCase() !== customerUser.email.toLowerCase()) {
+    if (!isCreatedOnBehalf && creatorEmail && customerUser.email && creatorEmail.toLowerCase() !== customerUser.email.toLowerCase()) {
         if (customerUser.crmCustomerId) {
             const crmCust = await prisma.crmCustomer.findUnique({
                 where: { crmCustomerId: customerUser.crmCustomerId }
@@ -130,7 +145,7 @@ export async function createTicket(input, customerId, userRole, creatorEmail) {
         data: {
             ticketId: ticket.id,
             toStatus: "OPEN",
-            changedById: customerId,
+            changedById: actorId || customerId,
         },
     });
     // Send notifications

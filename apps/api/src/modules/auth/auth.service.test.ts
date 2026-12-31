@@ -22,6 +22,7 @@ vi.mock("../../config/prisma.js", () => ({
       create: vi.fn(),
       findUnique: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     passwordResetToken: {
       deleteMany: vi.fn(),
@@ -61,6 +62,7 @@ vi.mock("../../services/email.service.js", () => ({
   sendMagicLinkEmail: vi.fn().mockResolvedValue(true),
   sendPasswordResetEmail: vi.fn().mockResolvedValue(true),
   sendInvitationEmail: vi.fn().mockResolvedValue(true),
+  sendLoginOtpEmail: vi.fn().mockResolvedValue(true),
 }));
 
 import { prisma } from "../../config/prisma.js";
@@ -73,6 +75,8 @@ import {
   logoutAll,
   requestMagicLink,
   magicLogin,
+  requestEmailOtp,
+  verifyEmailOtp,
   forgotPassword,
   resetPassword,
   sendInvitation,
@@ -319,6 +323,104 @@ describe("Auth Module - Business Logic & Edge Cases", () => {
       const res = await setupPassword("valid_invite", "new_password");
       expect(res.email).toBe("invited@example.com");
       expect(prisma.$transaction).toHaveBeenCalled();
+    });
+  });
+
+  describe("Email OTP Login", () => {
+    it("should reject OTP request if account is not activated yet", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue({
+        id: "cust_1",
+        email: "cust@example.com",
+        name: "Customer",
+        isActive: true,
+        emailVerified: false,
+        passwordHash: null,
+      });
+
+      await expect(requestEmailOtp({ email: "cust@example.com" })).rejects.toMatchObject({
+        statusCode: 403,
+        message: expect.stringContaining("not activated"),
+      });
+    });
+
+    it("should generate and email a 6-digit OTP for an activated customer", async () => {
+      (prisma.user.findUnique as any).mockResolvedValue({
+        id: "cust_1",
+        email: "cust@example.com",
+        name: "Customer",
+        isActive: true,
+        emailVerified: true,
+        passwordHash: "hashed_pwd_123",
+      });
+      (prisma.magicToken.deleteMany as any).mockResolvedValue({ count: 0 });
+      (prisma.magicToken.create as any).mockResolvedValue({ id: "otp_1" });
+
+      const res = await requestEmailOtp({ email: "cust@example.com" });
+      expect(res.message).toContain("Verification code sent");
+      expect(prisma.magicToken.deleteMany).toHaveBeenCalledWith({
+        where: { email: "cust@example.com", name: "EMAIL_OTP" },
+      });
+      expect(prisma.magicToken.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: "cust@example.com",
+            name: "EMAIL_OTP",
+            token: expect.stringMatching(/^otp:[a-f0-9]{64}$/),
+          }),
+        })
+      );
+    });
+
+    it("should verify valid OTP and issue auth tokens", async () => {
+      const crypto = await import("crypto");
+      const hashed = `otp:${crypto.createHash("sha256").update("cust@example.com:123456").digest("hex")}`;
+
+      (prisma.magicToken.findUnique as any).mockResolvedValue({
+        id: "otp_1",
+        token: hashed,
+        email: "cust@example.com",
+        name: "EMAIL_OTP",
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      });
+      (prisma.magicToken.delete as any).mockResolvedValue({});
+      const mockUser = {
+        id: "cust_1",
+        email: "cust@example.com",
+        name: "Customer",
+        role: "CUSTOMER",
+        isActive: true,
+        emailVerified: true,
+        createdAt: new Date(),
+      };
+      (prisma.user.findUnique as any).mockResolvedValue(mockUser);
+      (prisma.user.update as any).mockResolvedValue(mockUser);
+      (prisma.rolePermission.findUnique as any).mockResolvedValue(null);
+      (prisma.refreshToken.create as any).mockResolvedValue({});
+
+      const res = await verifyEmailOtp({ email: "cust@example.com", otp: "123456" });
+      expect(res.user.email).toBe("cust@example.com");
+      expect(res.tokens.accessToken).toBe("mock_access_token");
+      expect(res.tokens.refreshToken).toBe("mock_refresh_token");
+      expect(prisma.magicToken.delete).toHaveBeenCalledWith({ where: { id: "otp_1" } });
+    });
+
+    it("should reject expired OTP", async () => {
+      const crypto = await import("crypto");
+      const hashed = `otp:${crypto.createHash("sha256").update("cust@example.com:654321").digest("hex")}`;
+
+      (prisma.magicToken.findUnique as any).mockResolvedValue({
+        id: "otp_exp",
+        token: hashed,
+        email: "cust@example.com",
+        name: "EMAIL_OTP",
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      (prisma.magicToken.delete as any).mockResolvedValue({});
+
+      await expect(verifyEmailOtp({ email: "cust@example.com", otp: "654321" })).rejects.toMatchObject({
+        statusCode: 401,
+        message: expect.stringContaining("expired"),
+      });
     });
   });
 });

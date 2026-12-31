@@ -7,6 +7,8 @@ import {
   logoutHandler,
   requestMagicLinkHandler,
   magicLoginHandler,
+  requestEmailOtpHandler,
+  verifyEmailOtpHandler,
   forgotPasswordHandler,
   resetPasswordHandler,
   setupPasswordHandler,
@@ -23,6 +25,8 @@ router.post("/refresh", refreshHandler);
 router.post("/logout", logoutHandler);
 router.post("/magic-link", requestMagicLinkHandler);
 router.post("/magic-login", magicLoginHandler);
+router.post("/otp/request", requestEmailOtpHandler);
+router.post("/otp/verify", verifyEmailOtpHandler);
 router.post("/forgot-password", forgotPasswordHandler);
 router.post("/reset-password", resetPasswordHandler);
 router.get("/invitation/verify-token", verifyInvitationTokenHandler);

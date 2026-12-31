@@ -12,7 +12,16 @@ function ok(res, data, statusCode = 200) {
 export async function createTicketHandler(req, res, next) {
     try {
         const input = createTicketSchema.parse(req.body);
-        const ticket = await TicketsService.createTicket(input, req.user.id, req.user.role, req.user.email);
+        const isStaff = req.user.role !== "CUSTOMER";
+        if (isStaff && !input.customerId) {
+            res.status(400).json({
+                success: false,
+                error: { message: "Customer is required when creating a ticket on behalf of a customer." },
+            });
+            return;
+        }
+        const targetCustomerId = isStaff ? input.customerId : req.user.id;
+        const ticket = await TicketsService.createTicket(input, targetCustomerId, req.user.role, req.user.email, req.user.id);
         // ── Real-time SSE: Targeted broadcast ─────────────────────────────────
         // Payload includes enough metadata for clients to decide whether to refresh
         const ssePayload = {

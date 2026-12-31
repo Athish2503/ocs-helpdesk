@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { listArticlesHandler, getArticleByIdOrSlugHandler, createArticleHandler, updateArticleHandler, deleteArticleHandler, listCategoriesHandler, createCategoryHandler, updateCategoryHandler, deleteCategoryHandler, listTagsHandler, listVersionsHandler, recordArticleReadHandler, getArticleAnalyticsHandler, getArticleSEOHandler, updateArticleSEOHandler, listSecurityEventsHandler, uploadKBImageHandler, listAttachmentsHandler, deleteAttachmentHandler, setFeaturedImageHandler, reorderAttachmentsHandler, promoteTicketToKbHandler, getPublicSitemapHandler, getPublicArticleBySlugHandler, getArticleSuggestionsHandler, } from "./kb.controller.js";
+import { listArticlesHandler, getArticleByIdOrSlugHandler, createArticleHandler, updateArticleHandler, deleteArticleHandler, listCategoriesHandler, createCategoryHandler, updateCategoryHandler, deleteCategoryHandler, listTagsHandler, listVersionsHandler, recordArticleReadHandler, getArticleAnalyticsHandler, getArticleSEOHandler, updateArticleSEOHandler, listSecurityEventsHandler, uploadKBImageHandler, listAttachmentsHandler, deleteAttachmentHandler, setFeaturedImageHandler, reorderAttachmentsHandler, promoteTicketToKbHandler, getPublicSitemapHandler, getPublicArticleBySlugHandler, getArticleSuggestionsHandler, downloadArticlePdfHandler, downloadPublicArticlePdfHandler, } from "./kb.controller.js";
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { requireRole } from "../../middleware/role.middleware.js";
 import { verifyAccessToken } from "../../utils/jwt.js";
@@ -35,11 +35,13 @@ router.delete("/categories/:id", requireAuth, requireRole("ADMIN", "AGENT"), del
 router.get("/tags", optionalAuth, listTagsHandler);
 // --- PUBLIC ROUTING ---
 router.get("/public/sitemap.xml", getPublicSitemapHandler);
+router.get("/public/articles/:slug/pdf", publicSecurityMiddleware(), logPublicAccess, validateSlug, downloadPublicArticlePdfHandler);
 router.get("/public/articles/:slug", publicSecurityMiddleware(), logPublicAccess, validateSlug, getPublicArticleBySlugHandler);
 router.post("/public/articles/:articleId/read", publicSecurityMiddleware(), recordArticleReadHandler);
 // --- ARTICLE ROUTING ---
 router.get("/", optionalAuth, listArticlesHandler);
 router.get("/suggest", optionalAuth, getArticleSuggestionsHandler);
+router.get("/:idOrSlug/pdf", optionalAuth, downloadArticlePdfHandler);
 router.get("/:idOrSlug", optionalAuth, getArticleByIdOrSlugHandler);
 router.post("/", requireAuth, requireRole("ADMIN", "AGENT"), createArticleHandler);
 router.patch("/:id", requireAuth, requireRole("ADMIN", "AGENT"), updateArticleHandler);

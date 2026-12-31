@@ -6,6 +6,7 @@ import { generateFingerprint, hashIP } from "../../utils/securityHelper.js";
 import { getImageDimensions, deleteUploadedFile } from "../../middleware/uploadMiddleware.js";
 import { sanitizeResponse } from "../../middleware/publicSecurity.js";
 import { prisma } from "../../config/prisma.js";
+import { generateArticlePdf } from "../../services/pdf.service.js";
 function ok(res, data, statusCode = 200) {
     res.status(statusCode).json({ success: true, data });
 }
@@ -359,6 +360,73 @@ export async function getPublicArticleBySlugHandler(req, res, next) {
         }
         const sanitized = sanitizeResponse(article);
         ok(res, { article: sanitized });
+    }
+    catch (err) {
+        next(err);
+    }
+}
+export async function downloadArticlePdfHandler(req, res, next) {
+    try {
+        const { idOrSlug } = req.params;
+        const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug);
+        const article = isId
+            ? await KbService.getArticleById(idOrSlug)
+            : await KbService.getArticleBySlug(idOrSlug);
+        const allowed = await canAccessArticle(req.user?.id, req.user?.role, article.id);
+        if (!allowed) {
+            res.status(403).json({
+                success: false,
+                error: { code: "FORBIDDEN", message: "Access denied to this article" },
+            });
+            return;
+        }
+        const pdfBuffer = await generateArticlePdf({
+            title: article.title,
+            content: article.content,
+            categoryName: article.category?.name || null,
+            authorName: article.author?.name || null,
+            createdAt: article.createdAt,
+            updatedAt: article.updatedAt,
+            tags: Array.isArray(article.tags) ? article.tags.map((t) => (typeof t === "string" ? t : t.name)) : [],
+        });
+        const safeName = (article.slug || article.title || "article")
+            .toLowerCase()
+            .replace(/[^a-z0-9-_]+/g, "-")
+            .replace(/(^-|-$)/g, "") || "article";
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="${safeName}.pdf"`);
+        res.setHeader("Content-Length", pdfBuffer.length.toString());
+        res.send(pdfBuffer);
+    }
+    catch (err) {
+        next(err);
+    }
+}
+export async function downloadPublicArticlePdfHandler(req, res, next) {
+    try {
+        const { slug } = req.params;
+        const article = await KbService.getPublicArticleBySlug(slug);
+        if (!article) {
+            res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Article not found" } });
+            return;
+        }
+        const pdfBuffer = await generateArticlePdf({
+            title: article.title,
+            content: article.content,
+            categoryName: article.category_name || null,
+            authorName: article.author_name || null,
+            createdAt: article.created_at,
+            updatedAt: article.updated_at,
+            tags: Array.isArray(article.tags) ? article.tags : [],
+        });
+        const safeName = (article.slug || article.title || "article")
+            .toLowerCase()
+            .replace(/[^a-z0-9-_]+/g, "-")
+            .replace(/(^-|-$)/g, "") || "article";
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="${safeName}.pdf"`);
+        res.setHeader("Content-Length", pdfBuffer.length.toString());
+        res.send(pdfBuffer);
     }
     catch (err) {
         next(err);
